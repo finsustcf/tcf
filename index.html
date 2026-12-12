@@ -2,34 +2,3209 @@
 <html lang="zh-Hant" data-theme="tcf">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#99533a">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#78442f">
   <meta name="description" content="公平待客暨金融友善週報公開資訊，支援閱讀、搜尋及 Excel、Word、PowerPoint 下載。">
   <title>公平待客暨金融友善週報</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=r16-20261110">
-  <script defer src="./vendor/jszip.js"></script>
-  <script defer src="./vendor/docx.js"></script>
-  <script defer src="./vendor/pptxgen.js"></script>
+
+  <!-- 內嵌 SVG 網站圖示（取代獨立 favicon.svg） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2378442f'/%3E%3Cpath d='M9 7h12a3 3 0 0 1 3 3v15H12a3 3 0 0 1-3-3V7Zm0 14h15M13 11h7M13 15h5' fill='none' stroke='%23fff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+  <!-- Tailwind CSS（負責跨載具響應式排版與元件樣式） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#78442f',
+            'brand-dark': '#5e3423',
+            ink: '#2e2924',
+            muted: '#62594f',
+            page: '#f6f3ee',
+            paper: '#fffefa',
+            line: '#ddd5ca',
+            soft: '#efe7dd',
+            'soft-hover': '#f7efe5',
+            selected: '#f3e7d7',
+            field: '#aa9986',
+            danger: '#963b35'
+          },
+          fontFamily: {
+            sans: ['"Microsoft JhengHei"', '"PingFang TC"', '"Noto Sans TC"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- 僅保留對話框遮罩、安全區域、列印與無障礙焦點等必要補充樣式 -->
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: #f6f3ee;
+      color: #2e2924;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+      outline: 3px solid #9a6924;
+      outline-offset: 3px;
+    }
+    input[type="checkbox"] {
+      accent-color: #78442f;
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+    dialog.dialog-shell {
+      padding: 0;
+      border: 1px solid #ddd5ca;
+      border-radius: 14px;
+      background: #fffefa;
+      color: #2e2924;
+      box-shadow: 0 24px 72px rgba(41, 35, 28, 0.24);
+      max-height: calc(92dvh - env(safe-area-inset-bottom));
+      overflow: hidden;
+    }
+    dialog.dialog-shell[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    dialog.dialog-shell::backdrop {
+      background: rgba(48, 39, 32, 0.54);
+      backdrop-filter: blur(2px);
+    }
+    .dialog-scroll {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    }
+    .toast-bar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 20px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast-bar.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid #ddd5ca;
+      border-top-color: #78442f;
+      border-radius: 9999px;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .news-item { scroll-margin-top: 5.5rem; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    [aria-busy="true"] { cursor: progress !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .news-item, .highlights { break-inside: avoid; }
+    }
+  </style>
+
+  <!-- Firebase Compat SDK（與既有專案設定相容，於 DOMContentLoaded 前依序載入） -->
   <script defer src="https://www.gstatic.com/firebasejs/13.0.0/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/13.0.0/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/13.0.0/firebase-functions-compat.js"></script>
-  <script defer src="./firebase-config.js"></script>
-  <script defer src="./data.js?v=20261110-r15"></script>
-  <script defer src="./report-utils.js?v=20261110-r15"></script>
-  <script defer src="./firebase-client.js?v=20261110-r15"></script>
-  <script defer src="./exports.js?v=20261110-r15"></script>
-  <script defer src="./app.js?v=r16-20261110"></script>
 </head>
-<body>
-  <a class="skip-link" href="#main-content">前往主要內容</a>
-  <div id="app"></div>
-  <dialog id="detail-dialog" class="detail-dialog dialog-shell" aria-labelledby="detail-title"></dialog>
-  <dialog id="settings-dialog" class="dialog-shell" aria-labelledby="settings-title"></dialog>
-  <dialog id="feedback-dialog" class="dialog-shell" aria-labelledby="feedback-title"></dialog>
-  <dialog id="calendar-dialog" class="dialog-shell" aria-labelledby="calendar-title"></dialog>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <noscript>請啟用 JavaScript，以使用搜尋與下載功能。</noscript>
+<body class="min-h-screen flex flex-col text-[17px] sm:text-[18px] leading-relaxed">
+  <a class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-3 focus:z-50 focus:bg-paper focus:px-4 focus:py-2 focus:rounded-lg focus:border focus:border-brand" href="#main-content">前往主要內容</a>
+
+  <!-- 應用程式主容器 -->
+  <div id="app" class="flex-1 flex flex-col"></div>
+
+  <!-- 各類無障礙對話框 -->
+  <dialog id="detail-dialog" class="dialog-shell w-[min(780px,calc(100vw-24px))]" aria-labelledby="detail-title"></dialog>
+  <dialog id="settings-dialog" class="dialog-shell w-[min(780px,calc(100vw-24px))]" aria-labelledby="settings-title"></dialog>
+  <dialog id="calendar-dialog" class="dialog-shell w-[min(420px,calc(100vw-24px))]" aria-labelledby="calendar-title"></dialog>
+  <dialog id="confirm-dialog" class="dialog-shell w-[min(460px,calc(100vw-24px))]" aria-labelledby="confirm-title"></dialog>
+
+  <!-- 底部操作提示 -->
+  <div id="toast" class="toast-bar max-w-[min(600px,92vw)] px-5 py-3 rounded-xl bg-brand-dark text-white text-base shadow-lg" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="max-w-xl mx-auto my-12 p-6 bg-paper border border-line rounded-xl text-center">
+      請啟用 JavaScript，以使用週報閱讀、搜尋與匯出功能。
+    </div>
+  </noscript>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    'use strict';
+
+    /* =========================================================================
+       1. 平台組態與 Firebase 設定（整合原 data.js 與 firebase-config.js）
+       ========================================================================= */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCLCTgB7X8uMuLvjzFfawFe1N8Ecfox36M",
+      authDomain: "finsustcf-week.firebaseapp.com",
+      projectId: "finsustcf-week",
+      storageBucket: "finsustcf-week.firebasestorage.app",
+      messagingSenderId: "846459406251",
+      appId: "1:846459406251:web:14ab488e01f009d4b934ee",
+      measurementId: "G-P2KKQCGKW1"
+    };
+    const PLATFORM_REGION = 'asia-east1';
+
+    const PLATFORM_DATA = {
+      id: 'tcf',
+      title: '公平待客暨金融友善週報',
+      brand: '公平待客週報',
+      authAppName: null,
+      queue: true,
+      requiresUpgrade: false,
+      summaryLimit: 1400,
+      collections: {
+        articles: 'articles',
+        reports: 'weeklyReports',
+        status: 'publicStatus',
+        sources: 'sources',
+        settings: 'settings',
+        knowledge: 'knowledge'
+      },
+      functions: {
+        initialize: 'upgradePlatform',
+        seed: 'initializeSources',
+        collect: 'refreshSources',
+        weekly: 'generateWeeklyReport',
+        pipeline: 'setPipeline',
+        source: 'saveSource',
+        ingest: 'ingestArticle',
+        edit: 'editArticle',
+        visibility: 'setArticleReview',
+        permanentDelete: 'setArticleReview',
+        compact: 'generateWeeklyReport',
+        historyStatus: 'tcfHistoryStatus',
+        backfill: 'backfillControl'
+      },
+      topics: [
+        '數位無障礙',
+        '高齡友善',
+        '身心障礙服務',
+        '申訴保障',
+        '防詐與金融安全',
+        '治理與評核',
+        '溝通協助',
+        '實體設施'
+      ],
+      /* 統一顯示為「銀行同業」，並於篩選時相容資料庫舊值「同業公告」 */
+      sourceTypes: [
+        '主管機關',
+        '銀行同業',
+        '相關機構',
+        '新聞媒體'
+      ],
+      knowledgeSeeds: [
+        {
+          term: '公平待客原則',
+          aliases: ['金融服務業公平待客原則'],
+          definition: '金融服務業在商品設計、銷售、服務與爭議處理等過程公平對待客戶的行為原則。',
+          bankRelevance: '可用來理解銀行治理與服務流程中的金融消費者保護要求。',
+          source: '金融監督管理委員會',
+          url: 'https://law.fsc.gov.tw/LawContent.aspx?id=GL001766',
+          topics: ['治理與評核'],
+          id: 'd70d02c8427f4e11b1a0edfed9ba62502bddfff3371712bc3f5ddc8225a3b063',
+          articleIds: [],
+          published: true,
+          englishTerm: 'Treating Customers Fairly',
+          abbreviation: 'TCF',
+          translation: '公平待客原則'
+        },
+        {
+          term: '友善服務',
+          aliases: ['友善服務原則'],
+          definition: '重視不同客群使用金融服務的需求，並在服務流程、資訊溝通與使用環境中提供適當協助。',
+          bankRelevance: '可作為理解高齡與身心障礙客群金融服務措施的入門背景。',
+          source: '金融監督管理委員會',
+          url: 'https://law.fsc.gov.tw/LawContent.aspx?id=GL001766',
+          topics: ['身心障礙服務'],
+          id: 'a89c8be5aef07d6e0c662480ae15870842ffdd3700a809f7c4334855143ae0ec',
+          articleIds: [],
+          published: true,
+          englishTerm: '',
+          abbreviation: '',
+          translation: ''
+        },
+        {
+          term: '易受損害消費者',
+          aliases: ['Vulnerable customer', '脆弱消費者'],
+          definition: '依英國 FCA 的說明，因個人處境而特別容易受到損害的消費者，尤其在金融機構未給予適當照顧時。此為國外監理概念，非直接等同臺灣法定分類。',
+          bankRelevance: '協助從健康、生活事件、財務韌性及理解能力等面向思考服務需求，避免只依年齡分類。',
+          source: '英國金融行為監理總署（FCA）',
+          url: 'https://www.fca.org.uk/news/press-releases/fca-launches-guidance-firms-fair-treatment-vulnerable-customers',
+          topics: ['高齡友善', '溝通協助'],
+          id: '57129dcc13d224307652264be0e38c299b776625d19f5f3c20d1cd4663a49e99',
+          articleIds: [],
+          published: true,
+          englishTerm: 'Vulnerable customers',
+          abbreviation: '',
+          translation: '易受損害消費者'
+        },
+        {
+          term: '網頁無障礙',
+          aliases: ['Web accessibility', '數位無障礙'],
+          definition: '讓身心障礙者能感知、理解、瀏覽並操作網站與數位工具的設計與開發方式，也涵蓋與輔助科技的配合。',
+          bankRelevance: '可用於檢視網路銀行、線上申辦與公開資訊是否能由不同使用者操作。',
+          source: '全球資訊網協會（W3C）',
+          url: 'https://www.w3.org/WAI/fundamentals/accessibility-intro/',
+          topics: ['數位無障礙', '身心障礙服務'],
+          id: '4a41ee70de864438245402ece5bf8c6d0f551693e1c3d8655c5c690361af776f',
+          articleIds: [],
+          published: true,
+          englishTerm: 'Web accessibility',
+          abbreviation: '',
+          translation: '網頁無障礙'
+        }
+      ]
+    };
+
+    /* =========================================================================
+       2. 日期、地區與文章正規化工具（整合並修正原 report-utils.js）
+       ========================================================================= */
+    const ReportUtils = (() => {
+      const DOMESTIC_HOSTS = new Set([
+        'www.fsc.gov.tw', 'fsc.gov.tw', 'www.banking.gov.tw', 'banking.gov.tw',
+        'law.fsc.gov.tw', 'tcf.sfi.org.tw', 'www.ba.org.tw', 'ba.org.tw',
+        'www.foi.org.tw', 'foi.org.tw', 'www.esunbank.com', 'www.cathaybk.com.tw',
+        'cathaybk.com.tw', 'www.taishinbank.com.tw', 'www.fubon.com',
+        'www.bot.com.tw', 'www.tcb-bank.com.tw', 'www.cna.com.tw',
+        'netzero.cna.com.tw', 'www.ctee.com.tw', 'money.udn.com', 'udn.com',
+        'ec.ltn.com.tw', 'news.ltn.com.tw', 'www.chinatimes.com', 'www.businesstoday.com.tw'
+      ]);
+
+      const today = (now = new Date()) =>
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(now);
+
+      function validDate(s) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false;
+        const d = new Date(s + 'T00:00:00Z');
+        return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+      }
+
+      function shift(s, n) {
+        if (!validDate(s)) throw new Error('日期格式不正確。');
+        const d = new Date(s + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function bounds(mode = 'previous', now = new Date()) {
+        const day = today(now);
+        const weekday = new Date(day + 'T00:00:00Z').getUTCDay();
+        const monday = shift(day, -((weekday + 6) % 7));
+        return mode === 'current'
+          ? { from: monday, to: day }
+          : { from: shift(monday, -7), to: shift(monday, -1) };
+      }
+
+      function stamp(v) {
+        if (!v) return '';
+        const d = typeof v.toDate === 'function' ? v.toDate()
+          : v.seconds != null ? new Date(v.seconds * 1000) : new Date(v);
+        return isNaN(d) ? '' : today(d);
+      }
+
+      function articleDay(a) {
+        return a.publishedAt ? stamp(a.publishedAt)
+          : validDate(a.reportDate) ? a.reportDate
+          : validDate(a.date) ? a.date
+          : stamp(a.retrievedAt);
+      }
+
+      const period = (from, to) => `${from.replaceAll('-', '/')} – ${to.replaceAll('-', '/')}`;
+
+      function safeURL(s) {
+        try {
+          const u = new URL(s);
+          return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : '';
+        } catch {
+          return '';
+        }
+      }
+
+      function sortArticles(items) {
+        const order = { high: 0, medium: 1, low: 2 };
+        return [...items].sort((a, b) =>
+          (order[a.priority] ?? 2) - (order[b.priority] ?? 2) ||
+          articleDay(b).localeCompare(articleDay(a)) ||
+          String(a.id).localeCompare(String(b.id))
+        );
+      }
+
+      function topics(items) {
+        const map = new Map();
+        items.forEach(a => [...new Set(a.topics || [])].forEach(t => map.set(t, (map.get(t) || 0) + 1)));
+        return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-TW'));
+      }
+
+      /* 統一「同業公告」與「銀行同業」 */
+      function normalizeType(type) {
+        if (type === '同業公告' || type === '銀行同業') return '銀行同業';
+        return String(type || '');
+      }
+
+      /* 修正地區判斷：未標示地區時，非國內網域與非 .tw 網址預設歸類為「國外」 */
+      function articleRegion(a) {
+        if (a?.region === '國內' || a?.region === '國外') return a.region;
+        try {
+          const host = new URL(a.url).hostname.toLowerCase();
+          if (!host) return '';
+          if (DOMESTIC_HOSTS.has(host) || host.endsWith('.tw')) return '國內';
+          return '國外';
+        } catch {
+          return '';
+        }
+      }
+
+      const displayDate = day => (validDate(day) ? day.replaceAll('-', '/') : '未標示');
+      const dateText = a => `${a.date || a.publishedAt ? '發布日期' : '收錄日期'}：${displayDate(articleDay(a))}`;
+
+      function timeText(value) {
+        if (!value) return '尚未更新';
+        const d = typeof value.toDate === 'function' ? value.toDate()
+          : value.seconds != null ? new Date(value.seconds * 1000) : new Date(value);
+        if (isNaN(d)) return '尚未更新';
+        return new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', hour12: false
+        }).format(d).replaceAll('-', '/');
+      }
+
+      function attachments(a) {
+        return (Array.isArray(a.attachments) ? a.attachments : [])
+          .map(x => ({ name: String(x.name || '附件'), url: safeURL(x.url) }))
+          .filter(x => x.url)
+          .filter((x, i, all) => all.findIndex(v => v.url === x.url) === i);
+      }
+
+      function reportArticle(a) {
+        return {
+          id: String(a.id || ''),
+          title: String(a.title || ''),
+          source: String(a.source || ''),
+          bank: String(a.bank || ''),
+          type: normalizeType(a.type || '相關機構'),
+          region: articleRegion(a),
+          date: validDate(a.date) ? a.date : null,
+          publishedAt: a.publishedAt ? (a.publishedAt.toDate ? a.publishedAt.toDate().toISOString() : a.publishedAt) : null,
+          datePrecision: a.datePrecision || (a.date ? 'date' : 'collected'),
+          reportDate: articleDay(a),
+          summary: String(a.summary || ''),
+          implication: String(a.implication || ''),
+          facts: (a.facts || []).map(String).slice(0, 4),
+          topics: (a.topics || []).map(String),
+          priority: a.priority || 'medium',
+          url: safeURL(a.url),
+          attachments: attachments(a),
+          linkOnly: a.linkOnly === true,
+          retrievedAt: stamp(a.retrievedAt)
+        };
+      }
+
+      function highlights(items, stored) {
+        if (!stored) return [];
+        const ids = new Set(items.map(a => a.id));
+        return (stored.insights || [])
+          .filter(x => x && typeof x.title === 'string' && typeof x.detail === 'string' &&
+            /[。！？.!?]$/.test(x.detail) && !/(?:…|\.{3})\s*$/.test(x.detail))
+          .map(x => ({ ...x, articleIds: Array.isArray(x.articleIds) ? x.articleIds : !(stored.version >= 2) ? [...ids] : [] }))
+          .filter(x => x.articleIds.length && x.articleIds.every(id => ids.has(id)))
+          .slice(0, 3)
+          .map(x => ({ title: x.title, detail: x.detail, articleIds: [...new Set(x.articleIds)] }));
+      }
+
+      function knowledgeFields(x) {
+        const aliases = (x.aliases || []).filter(a => typeof a === 'string');
+        const han = v => /[\p{Script=Han}]/u.test(v || '');
+        const latin = v => /[A-Za-z]/.test(v || '') && !han(v);
+        const short = v => /^[A-Z][A-Z0-9]*(?:[ -][A-Z0-9]+){0,3}$/.test(v || '') && v.length <= 25;
+        const original = String(x.term || '');
+        const english = String(x.englishTerm || '').trim() ||
+          [original, ...aliases].filter(latin).filter(a => !short(a)).sort((a, b) => b.length - a.length)[0] ||
+          (!han(original) ? original : '');
+        const abbreviation = String(x.abbreviation || '').trim() || aliases.find(short) || '—';
+        const rawTrans = String(x.translation || '').trim() || [original, ...aliases].find(han) || '';
+        const translation = rawTrans && (english || rawTrans !== original) ? rawTrans : '';
+        return {
+          term: english || original,
+          abbreviation,
+          translation: translation || '—',
+          hasTranslation: !!translation,
+          definition: String(x.definition || '')
+        };
+      }
+
+      return {
+        today, validDate, shift, bounds, stamp, articleDay, period, safeURL,
+        sortArticles, topics, normalizeType, articleRegion, displayDate, dateText,
+        timeText, attachments, reportArticle, highlights, knowledgeFields
+      };
+    })();
+
+    /* =========================================================================
+       3. Firebase 後端連線層（整合並精簡原 firebase-client.js）
+          - 移除 feedback 與 runs 集合查詢
+          - 新增直接讀取上週週報封存文件 (lastWeekReport)
+       ========================================================================= */
+    const PlatformBackend = (() => {
+      const D = PLATFORM_DATA;
+      const T = D.collections;
+      const listeners = [];
+      const state = {
+        user: null,
+        admin: false,
+        checkingAdmin: false,
+        loading: true,
+        connected: false,
+        articles: [],
+        lastWeekReport: null,
+        sources: [],
+        settings: null,
+        runtime: null,
+        status: null,
+        error: '',
+        range: null,
+        snapshot: null,
+        knowledge: (D.knowledgeSeeds || []).map(x => ({ ...x })),
+        knowledgeLoading: false,
+        knowledgeError: '',
+        knowledgeLoaded: false,
+        removed: [],
+        removedLoading: false,
+        removedError: '',
+        removedHasMore: false,
+        pendingItems: [],
+        pendingTotal: 0,
+        pendingCursor: null,
+        pendingLoading: false,
+        pendingError: ''
+      };
+
+      let db, auth, functions;
+      let epoch = 0, ticket = 0, removedRequest = 0, removedCursor = null, knowledgeTicket = 0, pendingTicket = 0;
+
+      const emit = (patch, reason = 'state') => {
+        Object.assign(state, patch);
+        listeners.forEach(fn => fn({ ...state }, reason));
+      };
+      const normal = doc => ({ ...doc.data(), id: doc.id });
+
+      function friendly(error) {
+        const code = error?.code || '';
+        if (code.startsWith('functions/') && error.message && !/INTERNAL|not found/i.test(error.message)) {
+          return error.message;
+        }
+        return {
+          'auth/unauthorized-domain': '此網站尚未加入登入授權網域。',
+          'auth/operation-not-allowed': '請啟用管理員的 Google 登入。',
+          'auth/popup-blocked': '請允許登入視窗彈出後重試。',
+          'auth/popup-closed-by-user': '登入視窗已關閉。',
+          'permission-denied': '資料讀取權限尚未設定完成，請由管理員檢查資料庫規則。',
+          'failed-precondition': '查詢索引可能仍在建立，請稍後重試。',
+          'functions/not-found': '對應的平台後端尚未部署完成。'
+        }[code] || String(error?.message || '連線未完成，請稍後重試。').slice(0, 300);
+      }
+
+      async function pages(query, max = 4000) {
+        const items = [];
+        let last;
+        while (true) {
+          let next = query.limit(200);
+          if (last) next = next.startAfter(last);
+          const page = await next.get();
+          items.push(...page.docs.map(normal));
+          if (items.length > max) throw new Error('資訊超過 4,000 則，請縮短日期範圍。');
+          if (page.size < 200) return items;
+          last = page.docs[page.docs.length - 1];
+        }
+      }
+
+      async function loadRange(from, to, { preferArchive = false, quiet = false } = {}) {
+        if (!db) return;
+        const request = ++ticket;
+        if (!quiet) {
+          emit({ loading: true, error: '', range: { from, to, preferArchive }, snapshot: null, articles: [] }, 'articles');
+        }
+        try {
+          const [statusDoc, reportDoc] = await Promise.all([
+            db.doc(T.status + '/collection').get().catch(() => null),
+            preferArchive ? db.doc(T.reports + '/' + from).get().catch(() => null) : null
+          ]);
+          if (request !== ticket) return;
+          const archived = reportDoc?.exists ? normal(reportDoc) : null;
+          const snapshot = archived?.periodEnd === to && archived.activeVersion ? archived : null;
+          const query = snapshot
+            ? db.collection(`${T.reports}/${snapshot.id}/versions/${snapshot.activeVersion}/items`).orderBy('order', 'asc')
+            : db.collection(T.articles)
+                .where('published', '==', true)
+                .where('reportDate', '>=', from)
+                .where('reportDate', '<=', to)
+                .orderBy('reportDate', 'desc');
+          const articles = await pages(query);
+          if (request === ticket) {
+            emit({
+              loading: false,
+              error: '',
+              connected: true,
+              articles: ReportUtils.sortArticles(articles),
+              status: statusDoc?.exists ? statusDoc.data() : null,
+              snapshot
+            }, 'articles');
+          }
+        } catch (error) {
+          if (request === ticket && !quiet) {
+            emit({ loading: false, connected: false, error: friendly(error) }, 'articles');
+          }
+        }
+      }
+
+      async function loadRemoved({ more = false } = {}) {
+        if (!state.admin || !db || (more && state.removedLoading)) return;
+        const request = ++removedRequest;
+        const authEpoch = epoch;
+        const prior = more ? state.removed : [];
+        if (!more) removedCursor = null;
+        emit({ removedLoading: true, removedError: '', ...(more ? {} : { removed: [], removedHasMore: false }) }, 'admin');
+        try {
+          let query = db.collection(T.articles).where('published', '==', false).limit(200);
+          if (more && removedCursor) query = query.startAfter(removedCursor);
+          const page = await query.get();
+          if (authEpoch !== epoch || request !== removedRequest || !state.admin) return;
+          if (page.docs.length) removedCursor = page.docs[page.docs.length - 1];
+          const items = [...new Map([...prior, ...page.docs.map(normal)].map(item => [item.id, item])).values()];
+          emit({ removed: items, removedLoading: false, removedHasMore: page.size === 200 }, 'admin');
+        } catch (error) {
+          if (authEpoch === epoch && request === removedRequest && state.admin) {
+            emit({ removedLoading: false, removedError: friendly(error) }, 'admin');
+          }
+        }
+      }
+
+      async function loadKnowledge() {
+        if (!db || state.knowledgeLoading) return;
+        const request = ++knowledgeTicket;
+        emit({ knowledgeLoading: true, knowledgeError: '' }, 'knowledge');
+        try {
+          const items = await pages(db.collection(T.knowledge).where('published', '==', true));
+          if (request !== knowledgeTicket) return;
+          const normKey = v => String(v).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+          const merged = new Map((D.knowledgeSeeds || []).map(x => [x.id, { ...x }]));
+          for (const x of items) {
+            const aliases = [x.term, ...(x.aliases || [])].map(normKey);
+            const match = [...merged.values()].find(v =>
+              [v.term, ...(v.aliases || [])].some(a => aliases.includes(normKey(a)))
+            );
+            if (match) merged.delete(match.id);
+            merged.set(x.id, {
+              ...match,
+              ...x,
+              englishTerm: x.englishTerm || match?.englishTerm || '',
+              abbreviation: x.abbreviation || match?.abbreviation || '',
+              translation: x.translation || match?.translation || '',
+              aliases: [...new Set([...(match?.aliases || []), ...(x.aliases || [])])]
+            });
+          }
+          emit({
+            knowledge: [...merged.values()].sort((a, b) => a.term.localeCompare(b.term, 'zh-TW')),
+            knowledgeLoading: false,
+            knowledgeLoaded: true
+          }, 'knowledge');
+        } catch (error) {
+          if (request === knowledgeTicket) {
+            emit({ knowledgeLoading: false, knowledgeError: friendly(error) }, 'knowledge');
+          }
+        }
+      }
+
+      async function loadPending({ more = false } = {}) {
+        if (!state.admin || (more && !state.pendingCursor)) return;
+        const request = ++pendingTicket;
+        const authEpoch = epoch;
+        const prior = more ? state.pendingItems : [];
+        emit({ pendingLoading: true, pendingError: '' }, 'admin');
+        try {
+          const result = await call(D.functions.source, {
+            operation: 'pending',
+            ...(more ? { cursor: state.pendingCursor } : {})
+          });
+          if (request !== pendingTicket || authEpoch !== epoch || !state.admin) return;
+          emit({
+            pendingItems: [...new Map([...prior, ...(result.items || [])].map(x => [x.id, x])).values()],
+            pendingTotal: result.total || 0,
+            pendingCursor: result.cursor || null,
+            pendingLoading: false
+          }, 'admin');
+        } catch (error) {
+          if (request === pendingTicket && authEpoch === epoch && state.admin) {
+            emit({ pendingLoading: false, pendingError: friendly(error) }, 'admin');
+          }
+        }
+      }
+
+      function applySkipped(ids) {
+        const removedSet = new Set(ids);
+        emit({
+          pendingItems: state.pendingItems.filter(x => !removedSet.has(x.id)),
+          pendingTotal: Math.max(0, state.pendingTotal - removedSet.size)
+        }, 'admin');
+      }
+
+      /* 精簡管理者資料讀取：移除 runs 查詢，改直接查詢上週封存文件 */
+      async function refreshAdmin() {
+        if (!state.admin || !db) return;
+        const request = epoch;
+        const prevFrom = ReportUtils.bounds('previous').from;
+        try {
+          const [sourcesSnap, settingsDoc, runtimeDoc, lastWeekDoc] = await Promise.all([
+            db.collection(T.sources).get(),
+            db.doc(T.settings + '/pipeline').get(),
+            D.queue ? db.doc(T.settings + '/runtime').get() : null,
+            db.doc(T.reports + '/' + prevFrom).get().catch(() => null)
+          ]);
+          if (request !== epoch || !state.admin) return;
+          emit({
+            sources: sourcesSnap.docs.map(normal).filter(x => !x.deleted),
+            settings: settingsDoc.exists ? settingsDoc.data() : null,
+            runtime: runtimeDoc?.exists ? runtimeDoc.data() : null,
+            lastWeekReport: lastWeekDoc?.exists ? normal(lastWeekDoc) : null
+          }, 'admin');
+          await loadPending();
+        } catch (error) {
+          if (request === epoch && state.admin) {
+            emit({ pendingError: friendly(error) }, 'admin');
+          }
+        }
+      }
+
+      async function refresh() {
+        const range = state.range || ReportUtils.bounds('current');
+        await loadRange(range.from, range.to, { preferArchive: range.preferArchive });
+        if (state.admin) await refreshAdmin();
+      }
+
+      async function call(name, data = {}, { timeout = 540000 } = {}) {
+        if (!functions) throw new Error('後端尚未連線。');
+        if (!Object.values(D.functions).includes(name)) throw new Error('函式範圍無效。');
+        try {
+          return (await functions.httpsCallable(name, { timeout })(data)).data;
+        } catch (error) {
+          throw new Error(friendly(error));
+        }
+      }
+
+      async function signIn() {
+        if (!auth) throw new Error('登入元件尚未載入。');
+        try {
+          await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+        } catch (error) {
+          throw new Error(friendly(error));
+        }
+      }
+
+      async function signOut() {
+        if (auth) await auth.signOut();
+      }
+
+      function onState(fn) {
+        listeners.push(fn);
+        fn({ ...state }, 'init');
+        return () => {
+          const idx = listeners.indexOf(fn);
+          if (idx >= 0) listeners.splice(idx, 1);
+        };
+      }
+
+      try {
+        if (!window.firebase) throw new Error('連線元件未載入，請確認網路後重新整理。');
+        const app = D.authAppName
+          ? firebase.initializeApp(FIREBASE_CONFIG, D.authAppName)
+          : (firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG));
+        db = app.firestore();
+        auth = app.auth();
+        functions = app.functions(PLATFORM_REGION);
+        const range = ReportUtils.bounds('current');
+        loadRange(range.from, range.to);
+
+        auth.onAuthStateChanged(async user => {
+          const request = ++epoch;
+          ++removedRequest;
+          removedCursor = null;
+          emit({
+            user: user ? { uid: user.uid, email: user.email } : null,
+            admin: false,
+            checkingAdmin: !!user,
+            sources: [],
+            settings: null,
+            runtime: null,
+            lastWeekReport: null,
+            removed: [],
+            removedLoading: false,
+            removedError: '',
+            removedHasMore: false,
+            pendingItems: [],
+            pendingTotal: 0,
+            pendingCursor: null,
+            pendingLoading: false,
+            pendingError: ''
+          }, 'auth');
+          if (!user) return;
+          try {
+            const adminDoc = await db.doc('admins/' + user.uid).get();
+            if (request !== epoch) return;
+            const isAdmin = adminDoc.exists && adminDoc.data().enabled === true;
+            emit({ admin: isAdmin, checkingAdmin: false }, 'auth');
+            if (isAdmin) await refreshAdmin();
+          } catch (error) {
+            if (request === epoch) emit({ checkingAdmin: false }, 'auth');
+          }
+        });
+      } catch (error) {
+        emit({ loading: false, error: friendly(error) }, 'articles');
+      }
+
+      return {
+        state, onState, loadRange, loadKnowledge, loadRemoved, loadPending,
+        applySkipped, refresh, refreshAdmin, call, signIn, signOut, friendly
+      };
+    })();
+
+    /* =========================================================================
+       4. Office 檔案匯出模組（改為按需動態載入 CDN，減輕日常閱讀負擔）
+       ========================================================================= */
+    const PlatformExports = (() => {
+      const U = ReportUtils;
+      const D = PLATFORM_DATA;
+      const palette = { ink: '27221E', accent: '793D28', soft: 'F4EBE0', line: 'DDD3C7' };
+      const clean = v => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+      const xmlEsc = s => clean(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+      const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+      const libCache = new Map();
+      const CDN_SOURCES = {
+        xlsx: {
+          check: () => !!window.JSZip,
+          urls: [
+            'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+          ]
+        },
+        docx: {
+          check: () => !!window.docx,
+          urls: [
+            'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
+            'https://unpkg.com/docx@8.5.0/build/index.umd.js'
+          ]
+        },
+        pptx: {
+          check: () => !!window.PptxGenJS,
+          urls: [
+            'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js',
+            'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+            'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'
+          ]
+        }
+      };
+
+      /* 點擊對應匯出格式時才動態載入外部腳本，附備援來源 */
+      function ensureLib(format) {
+        const spec = CDN_SOURCES[format];
+        if (!spec) return Promise.reject(new Error('不支援的格式。'));
+        if (spec.check()) return Promise.resolve();
+        if (libCache.has(format)) return libCache.get(format);
+        const task = (async () => {
+          for (const src of spec.urls) {
+            try {
+              await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                script.onload = () => (spec.check() ? resolve() : reject(new Error('元件初始化未完成')));
+                script.onerror = () => { script.remove(); reject(new Error('載入失敗')); };
+                document.head.appendChild(script);
+              });
+              return;
+            } catch {
+              /* 嘗試下一個備援 CDN */
+            }
+          }
+          libCache.delete(format);
+          throw new Error('匯出元件載入失敗，請確認網路連線後重試。');
+        })();
+        libCache.set(format, task);
+        return task;
+      }
+
+      function col(n) {
+        let s = '';
+        while (n) {
+          n--;
+          s = String.fromCharCode(65 + (n % 26)) + s;
+          n = Math.floor(n / 26);
+        }
+        return s;
+      }
+
+      function wrap(s, max = 42) {
+        const out = [];
+        let line = '', width = 0;
+        for (const c of clean(s)) {
+          if (c === '\n') { out.push(line); line = ''; width = 0; continue; }
+          const w = /[\x00-\x7f]/.test(c) ? 0.55 : 1;
+          if (width + w > max && line) { out.push(line); line = ''; width = 0; }
+          line += c;
+          width += w;
+        }
+        if (line || !out.length) out.push(line);
+        return out;
+      }
+
+      function links(article) {
+        const all = [
+          { kind: '原文', name: article.source || '來源文章', url: U.safeURL(article.url) },
+          ...U.attachments(article).map(x => ({ ...x, kind: '附件' }))
+        ];
+        return all.filter(x => x.url).filter((x, i) => all.findIndex(v => v.url === x.url) === i);
+      }
+
+      const dateSerial = s => U.validDate(s)
+        ? Math.round((Date.parse(s + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86400000) : null;
+
+      async function xlsx(p) {
+        await ensureLib('xlsx');
+        const zip = new window.JSZip();
+        const points = p.includeHighlights ? (p.highlights || []) : [];
+        const summary = [
+          [p.title, ''],
+          ['期間', p.period],
+          ['收錄資訊', p.articles.length],
+          ...points.flatMap(x => [[x.title, x.detail]])
+        ];
+        const main = [
+          ['編號', '發布／收錄日期', '地區', '來源', '主題', '資訊標題', '重點摘要', '值得關注', '原文網址', '附件'],
+          ...p.articles.flatMap((a, i) => {
+            const split = (value, width) => {
+              const lines = wrap(value, width), chunks = [];
+              for (let j = 0; j < lines.length; j += 12) chunks.push(lines.slice(j, j + 12).join('\n'));
+              return chunks;
+            };
+            const summaries = split(a.summary, 32);
+            const notes = split(a.implication, 26);
+            const files = U.attachments(a).map(f => f.name + '\n' + f.url);
+            return Array.from({ length: Math.max(summaries.length, notes.length, files.length) }, (_, j) => [
+              i + 1,
+              j ? '' : U.dateText(a),
+              j ? '' : (a.region || '未標示'),
+              j ? '' : a.source,
+              j ? '' : a.topics.join('、'),
+              j ? '（續）' : a.title,
+              summaries[j] || '',
+              notes[j] || '',
+              j ? '' : a.url,
+              files[j] || ''
+            ]);
+          })
+        ];
+        const sheets = [
+          ...(points.length ? [{ name: '週報重點', rows: summary, widths: [30, 100], overview: true }] : []),
+          { name: '資訊清單', rows: main, widths: [7, 24, 10, 25, 24, 55, 75, 60, 70, 80], filter: true }
+        ];
+        const overrides = sheets.map((_, i) =>
+          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+        ).join('');
+        zip.file('[Content_Types].xml', decl + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+        zip.file('_rels/.rels', decl + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+        zip.file('xl/workbook.xml', decl + `<workbook xmlns="${ns}" xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
+        zip.file('xl/_rels/workbook.xml.rels', decl + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`);
+        zip.file('xl/styles.xml', decl + `<styleSheet xmlns="${ns}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy/mm/dd"/></numFmts><fonts count="4"><font><sz val="12"/><color rgb="FF${palette.ink}"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font><font><sz val="12"/><u/><color rgb="FF${palette.accent}"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="19"/><color rgb="FF${palette.ink}"/><name val="Microsoft JhengHei"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF${palette.accent}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF${palette.soft}"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FF${palette.line}"/></left><right style="thin"><color rgb="FF${palette.line}"/></right><top style="thin"><color rgb="FF${palette.line}"/></top><bottom style="thin"><color rgb="FF${palette.line}"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+
+        sheets.forEach((s, i) => {
+          const sheetLinks = [];
+          const body = s.rows.map((row, j) => {
+            const header = j === 0 || (s.overview && row[0] === '主題');
+            const height = header ? 34 : Math.min(400, Math.max(28, ...row.map((v, k) =>
+              wrap(typeof v === 'object' ? (v.date || v.text) : v, Math.max(4, s.widths[k] / 2.1)).length * 19 + 12
+            )));
+            return `<row r="${j + 1}" ht="${height}" customHeight="1">${row.map((v, k) => {
+              const ref = col(k + 1) + (j + 1);
+              let style = header ? 1 : (j % 2 ? 0 : 2);
+              if (s.overview && j === 0) style = 5;
+              if (typeof v === 'object' && v?.date) {
+                return `<c r="${ref}" s="3"><v>${dateSerial(v.date)}</v></c>`;
+              }
+              if (typeof v === 'object' && v?.url) {
+                sheetLinks.push({ ref, url: U.safeURL(v.url) });
+                return `<c r="${ref}" s="4" t="inlineStr"><is><t>${xmlEsc(v.text)}</t></is></c>`;
+              }
+              return typeof v === 'number'
+                ? `<c r="${ref}" s="${style}"><v>${v}</v></c>`
+                : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+            }).join('')}</row>`;
+          }).join('');
+          zip.file(`xl/worksheets/sheet${i + 1}.xml`, decl + `<worksheet xmlns="${ns}" xmlns:r="${rel}"><dimension ref="A1:${col(s.widths.length)}${s.rows.length}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0">${!s.overview ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : ''}</sheetView></sheetViews><cols>${s.widths.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${s.filter ? `<autoFilter ref="A1:${col(s.widths.length)}${s.rows.length}"/>` : ''}${s.overview ? '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>' : ''}${sheetLinks.length ? '<hyperlinks>' + sheetLinks.map((l, k) => `<hyperlink ref="${l.ref}" r:id="rId${k + 1}"/>`).join('') + '</hyperlinks>' : ''}<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>`);
+          if (sheetLinks.length) {
+            zip.file(`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, decl + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetLinks.map((l, k) => `<Relationship Id="rId${k + 1}" Type="${rel}/hyperlink" Target="${xmlEsc(l.url)}" TargetMode="External"/>`).join('')}</Relationships>`);
+          }
+        });
+        return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+      }
+
+      async function word(p) {
+        await ensureLib('docx');
+        const d = window.docx;
+        const run = (text, options = {}) => new d.TextRun({ text: clean(text), font: 'Microsoft JhengHei', size: 24, ...options });
+        const paragraph = (text, options = {}) => new d.Paragraph({ children: [run(text)], spacing: { after: 160, line: 340 }, ...options });
+        const heading = (text, level) => new d.Paragraph({ text: clean(text), heading: level });
+        const link = url => paragraph(url, { children: [run(url, { size: 21 })] });
+        const points = p.includeHighlights ? (p.highlights || []) : [];
+
+        const children = [
+          heading(p.title, d.HeadingLevel.TITLE),
+          paragraph(p.period, { children: [run(p.period, { size: 28, bold: true })] }),
+          paragraph(`收錄 ${p.articles.length} 則資訊`, { children: [run(`收錄 ${p.articles.length} 則資訊`, { size: 22, color: '505050' })] })
+        ];
+        if (points.length) {
+          children.push(heading(p.sectionLabel + '重點', d.HeadingLevel.HEADING_1));
+          for (const point of points) {
+            children.push(heading(point.title, d.HeadingLevel.HEADING_2), paragraph(point.detail));
+          }
+        }
+        children.push(heading('資訊整理', d.HeadingLevel.HEADING_1));
+        p.articles.forEach((a, i) => {
+          const metaLine = [U.dateText(a), a.region, a.source].filter(Boolean).join(' ｜ ');
+          children.push(
+            heading(`${String(i + 1).padStart(2, '0')} ${a.title}`, d.HeadingLevel.HEADING_2),
+            paragraph(metaLine, { children: [run(metaLine, { size: 22, color: '505050' })], keepNext: true }),
+            paragraph('重點摘要', { children: [run('重點摘要', { bold: true, size: 26 })], keepNext: true }),
+            paragraph(a.summary)
+          );
+          if (a.implication) {
+            children.push(
+              paragraph('值得關注', { children: [run('值得關注', { bold: true, size: 26 })], keepNext: true }),
+              paragraph(a.implication)
+            );
+          }
+          for (const x of links(a)) {
+            children.push(
+              paragraph(x.kind + '｜' + x.name, { children: [run(x.kind + '｜' + x.name, { size: 22, bold: true })], keepNext: true }),
+              link(x.url)
+            );
+          }
+        });
+
+        const doc = new d.Document({
+          creator: D.brand,
+          title: p.title,
+          styles: {
+            default: {
+              document: {
+                run: { font: 'Microsoft JhengHei', size: 24, color: '202020' },
+                paragraph: { spacing: { line: 340, after: 160 }, widowControl: true }
+              }
+            },
+            paragraphStyles: [
+              { id: 'Title', name: 'Title', basedOn: 'Normal', run: { font: 'Microsoft JhengHei', size: 52, bold: true, color: '171717' }, paragraph: { spacing: { after: 240 }, keepNext: true } },
+              { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', run: { font: 'Microsoft JhengHei', size: 36, bold: true, color: '171717' }, paragraph: { spacing: { before: 420, after: 200 }, keepNext: true } },
+              { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', run: { font: 'Microsoft JhengHei', size: 30, bold: true, color: '171717' }, paragraph: { spacing: { before: 300, after: 180 }, keepNext: true } }
+            ]
+          },
+          sections: [{
+            properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 } } },
+            footers: {
+              default: new d.Footer({
+                children: [new d.Paragraph({ alignment: d.AlignmentType.RIGHT, children: [new d.TextRun({ children: [d.PageNumber.CURRENT], size: 20 })] })]
+              })
+            },
+            children
+          }]
+        });
+        return d.Packer.toBlob(doc);
+      }
+
+      async function powerpoint(p) {
+        if (p.articles.length > 200) throw new Error('PowerPoint 每次最多匯出 200 則，請縮短期間或勾選資訊。');
+        await ensureLib('pptx');
+        const ppt = new window.PptxGenJS();
+        ppt.layout = 'LAYOUT_WIDE';
+        ppt.author = D.brand;
+        ppt.title = p.title;
+        ppt.theme = { headFontFace: 'Microsoft JhengHei', bodyFontFace: 'Microsoft JhengHei' };
+        let slideCount = 0;
+
+        const addText = (s, value, x, y, w, h, size = 18, extra = {}) =>
+          s.addText(clean(value), { x, y, w, h, fontFace: 'Microsoft JhengHei', fontSize: size, color: '202020', margin: 0, breakLine: false, valign: 'top', ...extra });
+
+        function base(title) {
+          const s = ppt.addSlide();
+          slideCount++;
+          s.background = { color: 'FFFFFF' };
+          addText(s, D.brand, 0.7, 0.28, 11.8, 0.3, 12, { color: palette.accent });
+          if (title) addText(s, title, 0.7, 0.9, 11.9, 0.8, 28, { bold: true });
+          s.addShape(ppt.ShapeType.line, { x: 0.7, y: 6.95, w: 11.9, h: 0, line: { color: palette.line, width: 1 } });
+          addText(s, p.period, 0.7, 7.08, 10, 0.2, 10, { color: '505050' });
+          addText(s, String(slideCount), 11.7, 7.05, 0.8, 0.25, 11, { align: 'right', color: '505050' });
+          return s;
+        }
+
+        const points = p.includeHighlights ? (p.highlights || []) : [];
+        if (points.length) {
+          let s = base(p.sectionLabel + '重點'), top = 2.02;
+          for (const point of points) {
+            const titleLines = wrap(point.title, 38), bodyLines = wrap(point.detail, 44);
+            let pos = 0, first = true;
+            while (pos < bodyLines.length) {
+              const titleH = titleLines.length * 0.31;
+              if (top + titleH + 0.7 > 6.55) { s = base(p.sectionLabel + '重點（續）'); top = 2.02; }
+              addText(s, titleLines.join('\n') + (first ? '' : '（續）'), 0.8, top, 11.6, titleH + 0.06, 21, { bold: true });
+              top += titleH + 0.16;
+              const count = Math.max(1, Math.min(bodyLines.length - pos, Math.floor((6.55 - top - 0.12) / 0.29)));
+              addText(s, bodyLines.slice(pos, pos + count).join('\n'), 0.8, top, 11.6, count * 0.29 + 0.05, 18);
+              pos += count;
+              top += count * 0.29 + 0.4;
+              first = false;
+              if (pos < bodyLines.length) { s = base(p.sectionLabel + '重點（續）'); top = 2.02; }
+            }
+          }
+        }
+
+        for (let i = 0; i < p.articles.length; i++) {
+          const a = p.articles[i];
+          const titleLines = wrap(`${String(i + 1).padStart(2, '0')} ${a.title}`, 37);
+          let s, top;
+          const next = () => {
+            s = base('');
+            const h = titleLines.length * 0.37;
+            addText(s, titleLines.join('\n'), 0.75, 0.87, 11.8, h, 25, { bold: true });
+            addText(s, [U.dateText(a), a.region, a.source].filter(Boolean).join(' ｜ '), 0.8, 1.02 + h, 11.6, 0.45, 13, { color: '505050' });
+            top = 1.68 + h;
+          };
+          const block = (label, body, { size = 18, width = 42, line = 0.29 } = {}) => {
+            const lines = wrap(body, width), labelLines = wrap(label, 48);
+            let pos = 0;
+            while (pos < lines.length) {
+              const labelH = labelLines.length * 0.25 + 0.16;
+              let available = Math.floor((6.55 - top - labelH - 0.08) / line);
+              if (available < 1) { next(); available = Math.floor((6.55 - top - labelH - 0.08) / line); }
+              addText(s, labelLines.join('\n') + (pos ? '（續）' : ''), 0.8, top, 11.6, labelH, Math.min(size + 1, 18), { bold: true, color: palette.accent });
+              top += labelH;
+              const count = Math.max(1, Math.min(available, lines.length - pos));
+              addText(s, lines.slice(pos, pos + count).join('\n'), 0.8, top, 11.6, count * line + 0.03, size);
+              pos += count;
+              top += count * line + 0.25;
+              if (pos < lines.length) next();
+            }
+          };
+          next();
+          block('重點摘要', a.summary);
+          if (a.implication) block('值得關注', a.implication);
+          for (const x of links(a)) block(x.kind + '｜' + x.name, x.url, { size: 12, width: 65, line: 0.2 });
+        }
+        return ppt.write({ outputType: 'arraybuffer' });
+      }
+
+      const mime = {
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+      };
+
+      async function download(format, p) {
+        if (!p.articles?.length) throw new Error('這段期間沒有可下載的資訊。');
+        if (!mime[format]) throw new Error('不支援的格式。');
+        const payload = { ...p, title: p.title || D.title, sectionLabel: p.sectionLabel || '週報' };
+        const bytes = await ({ xlsx, docx: word, pptx: powerpoint }[format])(payload);
+        const blob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: mime[format] });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${D.brand}_${p.from}_${p.to}.${format}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+
+      return { download };
+    })();
+
+    /* =========================================================================
+       5. 前端介面與互動控制（整合並重構原 app.js）
+          - 移除問題回報按鈕與分頁、移除最近更新區塊、移除 html-draft.html 連結
+          - 全面改用自訂無障礙確認對話框取代瀏覽器 confirm()
+          - 局部重繪與搜尋防抖，支援中文輸入法組字
+          - 移除無效前景輪詢，歷史回補改為僅在任務執行中時條件輪詢
+       ========================================================================= */
+    const D = PLATFORM_DATA;
+    const U = ReportUtils;
+    const B = () => PlatformBackend.state;
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+    const SVG_PATHS = {
+      book: '<path d="M4 3h12a3 3 0 0 1 3 3v15H7a3 3 0 0 1-3-3V3Zm0 14h15M8 7h7M8 11h5"/>',
+      download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+      search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+      close: '<path d="m6 6 12 12M6 18 18 6"/>',
+      settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="15" cy="17" r="3" fill="currentColor"/>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18M8 15h2m4 0h2M8 18h2"/>',
+      refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+      external: '<path d="M14 3h7v7m0-7L10 14M10 4H4v16h16v-6"/>'
+    };
+    const icon = (name, cls = 'w-5 h-5 shrink-0') =>
+      `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG_PATHS[name] || ''}</svg>`;
+
+    const FIRST_DATE = '2025-12-29';
+    const knowledgeTopics = [...new Set([...D.topics, '其他'])];
+
+    /* 應用程式狀態 */
+    const state = {
+      page: 'weekly',
+      mode: 'current',
+      ...U.bounds('current'),
+      draftFrom: U.today(),
+      draftTo: U.today(),
+      archiveDate: U.today(),
+      search: '',
+      topic: '',
+      region: '',
+      type: '',
+      selected: new Set(),
+      limit: 8,
+      customOpen: false,
+      settingsTab: 'updates',
+      knowledgeSearch: '',
+      knowledgeTopic: '',
+      publicWeek: null,
+      historyStatus: null,
+      historySources: null,
+      historyDate: U.today(),
+      historyLoading: false,
+      historyReadFailed: false,
+      historyEditingSource: null,
+      busy: false
+    };
+
+    let shellReady = false;
+    let currentViewKey = '';
+    let toastTimer = null;
+    let searchDebounce = null;
+    let knowledgeDebounce = null;
+    let isComposing = false;
+    let accountRequested = false;
+    let previousUID = null;
+    let previousAdmin = false;
+    let historyPollTimer = null;
+    let historyPollInFlight = false;
+    let historyRequest = 0;
+
+    const pendingSelection = new Set();
+    const warningSelection = new Set();
+    const pendingOperations = new Set();
+    const commandTimers = new Map();
+    const returnFocus = new WeakMap();
+    let lastControl = null;
+    let actionMessage = '';
+    let actionVersion = 0;
+
+    /* 提示訊息 */
+    function toast(message) {
+      clearTimeout(toastTimer);
+      const node = $('toast');
+      node.textContent = message;
+      node.classList.add('visible');
+      toastTimer = setTimeout(() => node.classList.remove('visible'), 5500);
+    }
+
+    function operationMessage(message, version = ++actionVersion) {
+      if (version !== actionVersion) return;
+      actionMessage = message;
+      const status = $('admin-action-status');
+      if (status) status.textContent = message;
+    }
+
+    /* 自訂無障礙確認對話框（完全取代瀏覽器 confirm()） */
+    function askConfirm(title, message, { confirmText = '確定', cancelText = '取消', danger = false } = {}) {
+      return new Promise(resolve => {
+        const dialog = $('confirm-dialog');
+        const prev = document.activeElement;
+        dialog.innerHTML = `
+          <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-paper">
+            <h2 id="confirm-title" class="text-lg font-bold text-ink">${esc(title)}</h2>
+            <button type="button" data-confirm-cancel class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center text-ink" aria-label="關閉確認視窗">${icon('close')}</button>
+          </div>
+          <div class="dialog-scroll px-5 py-5">
+            <p class="text-base leading-relaxed text-ink whitespace-pre-line">${esc(message)}</p>
+          </div>
+          <div class="flex justify-end gap-3 px-5 py-4 border-t border-line bg-soft/60">
+            <button type="button" data-confirm-cancel class="min-h-[44px] px-5 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">${esc(cancelText)}</button>
+            <button type="button" data-confirm-ok class="min-h-[44px] px-5 rounded-lg text-white text-base font-semibold ${danger ? 'bg-danger hover:opacity-90' : 'bg-brand hover:bg-brand-dark'}">${esc(confirmText)}</button>
+          </div>`;
+
+        const cleanup = result => {
+          dialog.removeEventListener('click', onClick);
+          dialog.removeEventListener('cancel', onCancel);
+          if (dialog.open) dialog.close();
+          prev?.focus?.({ preventScroll: true });
+          resolve(result);
+        };
+        const onClick = e => {
+          if (e.target.closest('[data-confirm-ok]')) cleanup(true);
+          else if (e.target.closest('[data-confirm-cancel]')) cleanup(false);
+        };
+        const onCancel = e => { e.preventDefault(); cleanup(false); };
+        dialog.addEventListener('click', onClick);
+        dialog.addEventListener('cancel', onCancel);
+        dialog.showModal();
+        dialog.querySelector('[data-confirm-cancel]')?.focus({ preventScroll: true });
+      });
+    }
+
+    /* =========================================================================
+       6. 日期輸入與無障礙行事曆對話框
+       ========================================================================= */
+    function dateField(id, name, label, value, required = true) {
+      return `<div class="min-w-0 flex-1">
+        <label for="${id}" class="block text-sm font-medium text-muted mb-1.5">${esc(label)}</label>
+        <div class="grid grid-cols-[minmax(0,1fr)_46px] gap-1.5">
+          <input type="text" inputmode="numeric" id="${id}" name="${name}" value="${esc(value)}"
+            placeholder="YYYY-MM-DD" autocomplete="off" maxlength="10" data-date-input ${required ? 'required' : ''}
+            class="min-h-[46px] w-full min-w-0 px-3 rounded-lg border border-field bg-paper text-ink text-base tabular-nums">
+          <button type="button" data-open-calendar="${id}" aria-haspopup="dialog" aria-label="選擇${esc(label)}"
+            class="min-h-[46px] w-[46px] rounded-lg border border-field bg-paper hover:bg-soft hover:border-brand flex items-center justify-center text-ink">
+            ${icon('calendar')}
+          </button>
+        </div>
+      </div>`;
+    }
+
+    const inDateRange = date => U.validDate(date) && date >= FIRST_DATE && date <= U.today();
+
+    function validateDateField(input) {
+      const value = input.value.trim();
+      const ok = (!value && !input.required) || inDateRange(value);
+      input.setCustomValidity(ok ? '' : `請輸入 ${FIRST_DATE} 至 ${U.today()} 的有效日期（YYYY-MM-DD）。`);
+      return input.checkValidity();
+    }
+
+    const calendarDialog = $('calendar-dialog');
+    let calendarInputId = '', calendarMonth = '', calendarParent = null;
+
+    function monthAfter(month, offset) {
+      const [year, num] = month.split('-').map(Number);
+      return new Date(Date.UTC(year, num - 1 + offset, 1)).toISOString().slice(0, 7);
+    }
+
+    function drawCalendar(focusSelector) {
+      const input = $(calendarInputId);
+      const today = U.today();
+      const firstMonth = FIRST_DATE.slice(0, 7);
+      const lastMonth = today.slice(0, 7);
+      const first = calendarMonth + '-01';
+      const next = monthAfter(calendarMonth, 1) + '-01';
+      const weekday = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
+      const [year, month] = calendarMonth.split('-').map(Number);
+      const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+      const years = Array.from({ length: Number(today.slice(0, 4)) - 2025 + 1 }, (_, i) => 2025 + i);
+      const monthOptions = months.filter(num => year + '-' + num >= firstMonth && year + '-' + num <= lastMonth);
+      const optHtml = (list, selected, suffix) => list.map(v =>
+        `<option value="${v}" ${String(v) === selected ? 'selected' : ''}>${Number(v)} ${suffix}</option>`
+      ).join('');
+
+      const totalCells = weekday + Number(U.shift(next, -1).slice(-2));
+      const days = Array.from({ length: totalCells }, (_, i) => {
+        if (i < weekday) return '<span aria-hidden="true"></span>';
+        const date = U.shift(first, i - weekday);
+        if (date < FIRST_DATE || date > today) return '<span aria-hidden="true"></span>';
+        const selected = date === input?.value;
+        const isToday = date === today;
+        const cls = selected
+          ? 'bg-brand text-white border-brand font-bold'
+          : isToday
+            ? 'bg-paper text-brand border-brand font-bold hover:bg-soft'
+            : 'bg-paper text-ink border-line hover:bg-soft hover:border-brand';
+        return `<button type="button" data-calendar-date="${date}" aria-label="${date}"
+          aria-pressed="${selected}" ${isToday ? 'aria-current="date"' : ''}
+          class="min-h-[44px] w-full rounded-lg border text-base tabular-nums transition-colors ${cls}">${Number(date.slice(-2))}</button>`;
+      }).join('');
+
+      calendarDialog.innerHTML = `
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-line bg-paper">
+          <h2 id="calendar-title" class="text-lg font-bold text-ink">選擇日期</h2>
+          <button type="button" data-calendar-close aria-label="關閉行事曆"
+            class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center">${icon('close')}</button>
+        </div>
+        <div class="dialog-scroll px-4 pt-3 pb-4">
+          <div class="grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1fr)_44px] gap-1.5 mb-3">
+            <button type="button" data-calendar-step="-1" aria-label="上個月" ${calendarMonth <= firstMonth ? 'disabled' : ''}
+              class="min-h-[44px] rounded-lg border border-field bg-paper hover:bg-soft disabled:opacity-40 text-2xl leading-none">‹</button>
+            <select data-calendar-year aria-label="年份" class="min-h-[44px] px-2 rounded-lg border border-field bg-paper text-base">${optHtml(years, String(year), '年')}</select>
+            <select data-calendar-month aria-label="月份" class="min-h-[44px] px-2 rounded-lg border border-field bg-paper text-base">${optHtml(monthOptions, String(month).padStart(2, '0'), '月')}</select>
+            <button type="button" data-calendar-step="1" aria-label="下個月" ${calendarMonth >= lastMonth ? 'disabled' : ''}
+              class="min-h-[44px] rounded-lg border border-field bg-paper hover:bg-soft disabled:opacity-40 text-2xl leading-none">›</button>
+          </div>
+          <div class="grid grid-cols-7 gap-1 mb-3" role="group" aria-label="${year} 年 ${month} 月，星期一開始">
+            ${['一', '二', '三', '四', '五', '六', '日'].map(d => `<span class="text-center text-sm font-medium text-muted py-1" aria-label="星期${d}">${d}</span>`).join('')}
+            ${days}
+          </div>
+          <div class="flex justify-end">
+            <button type="button" data-calendar-today class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">今天</button>
+          </div>
+        </div>`;
+
+      if (focusSelector) {
+        const target = calendarDialog.querySelector(focusSelector + ':not(:disabled)') ||
+          calendarDialog.querySelector('[data-calendar-date]');
+        target?.focus({ preventScroll: true });
+      }
+    }
+
+    function openCalendar(input) {
+      const date = inDateRange(input.value) ? input.value : U.today();
+      calendarInputId = input.id;
+      calendarMonth = date.slice(0, 7);
+      calendarParent = input.closest('dialog');
+      drawCalendar();
+      calendarDialog.showModal();
+      calendarDialog.querySelector(`[data-calendar-date="${date}"]`)?.focus({ preventScroll: true });
+    }
+
+    function chooseCalendarDate(date) {
+      const input = $(calendarInputId);
+      if (!input || !inDateRange(date)) return;
+      calendarDialog.close();
+      input.value = date;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    calendarDialog.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.hasAttribute('data-calendar-close')) calendarDialog.close();
+      if (btn.hasAttribute('data-calendar-today')) chooseCalendarDate(U.today());
+      if (btn.dataset.calendarDate) chooseCalendarDate(btn.dataset.calendarDate);
+      if (btn.dataset.calendarStep) {
+        const step = Number(btn.dataset.calendarStep);
+        calendarMonth = monthAfter(calendarMonth, step);
+        drawCalendar(`[data-calendar-step="${step}"]`);
+      }
+    });
+    calendarDialog.addEventListener('change', e => {
+      const year = calendarDialog.querySelector('[data-calendar-year]').value;
+      const month = calendarDialog.querySelector('[data-calendar-month]').value;
+      calendarMonth = [FIRST_DATE.slice(0, 7), year + '-' + month, U.today().slice(0, 7)].sort()[1];
+      drawCalendar(e.target.hasAttribute('data-calendar-year') ? '[data-calendar-year]' : '[data-calendar-month]');
+    });
+    calendarDialog.addEventListener('keydown', e => {
+      const date = e.target.dataset.calendarDate;
+      const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!date || !offset) return;
+      e.preventDefault();
+      const next = U.shift(date, offset);
+      if (!inDateRange(next)) return;
+      calendarMonth = next.slice(0, 7);
+      drawCalendar(`[data-calendar-date="${next}"]`);
+    });
+    calendarDialog.addEventListener('close', () => {
+      document.querySelector(`[data-open-calendar="${calendarInputId}"]`)?.focus({ preventScroll: true });
+    });
+
+    /* =========================================================================
+       7. 資料查詢與篩選邏輯
+       ========================================================================= */
+    const newest = (a, b) =>
+      U.articleDay(b).localeCompare(U.articleDay(a)) ||
+      String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')) ||
+      a.id.localeCompare(b.id);
+
+    const periodItems = () => B().articles
+      .filter(item => U.articleDay(item) >= state.from && U.articleDay(item) <= state.to)
+      .map(item => ({
+        ...item,
+        topics: Array.isArray(item.topics) ? item.topics : [],
+        region: U.articleRegion(item),
+        normalizedType: U.normalizeType(item.type)
+      }))
+      .sort(newest);
+
+    function filtered() {
+      const query = state.search.trim().toLocaleLowerCase();
+      return periodItems().filter(item =>
+        (!state.topic || item.topics.includes(state.topic)) &&
+        (!state.region || (item.region || 'unknown') === state.region) &&
+        (!state.type || item.normalizedType === state.type) &&
+        (!query || [item.title, item.summary, item.source, item.bank, item.implication, ...item.topics]
+          .join(' ').toLocaleLowerCase().includes(query))
+      );
+    }
+
+    const selectedItems = () => filtered().filter(item => state.selected.has(item.id));
+    const scopeLabel = () => ({ previous: '上週', current: '本週', custom: '自訂期間', archive: '該週' }[state.mode] || '本週');
+    const modeLabel = () => ({ previous: '上週週報', current: '本週資訊', custom: '自訂期間', archive: '歷史週報' }[state.mode] || '本週資訊');
+
+    /* =========================================================================
+       8. 畫面建構與局部更新（避免整頁重建造成閃爍與輸入法中斷）
+       ========================================================================= */
+    function initShell() {
+      if (shellReady) return;
+      $('app').innerHTML = `
+        <header class="no-print bg-paper border-b border-line sticky top-0 z-30">
+          <div class="max-w-[1200px] mx-auto px-4 sm:px-7 py-3.5 sm:py-4 flex flex-wrap items-center gap-x-8 gap-y-2">
+            <a href="#weekly" data-action="weekly" aria-label="${esc(D.title)}"
+              class="inline-flex items-center gap-2.5 no-underline text-brand font-bold text-xl sm:text-2xl tracking-tight">
+              <span class="w-9 h-9 rounded-xl bg-brand text-white inline-flex items-center justify-center shrink-0">${icon('book', 'w-5 h-5')}</span>
+              <span>${esc(D.brand)}</span>
+            </a>
+            <nav id="main-nav" class="order-3 sm:order-none w-full sm:w-auto flex items-center gap-6 sm:gap-8 border-t border-line/60 sm:border-0 pt-2 sm:pt-0" aria-label="主要選單">
+              <button type="button" data-action="weekly" data-nav="weekly" class="min-h-[44px] py-2 text-base sm:text-lg relative bg-transparent border-0">週報閱讀</button>
+              <button type="button" data-action="history" data-nav="history" class="min-h-[44px] py-2 text-base sm:text-lg relative bg-transparent border-0">歷史週報</button>
+              <button type="button" data-action="knowledge" data-nav="knowledge" class="min-h-[44px] py-2 text-base sm:text-lg relative bg-transparent border-0">知識庫</button>
+            </nav>
+            <button id="admin-trigger" type="button" data-action="account"
+              class="ml-auto min-h-[44px] px-2.5 inline-flex items-center gap-1.5 text-sm sm:text-base text-muted hover:text-brand bg-transparent border-0 rounded-lg disabled:opacity-50">
+            </button>
+          </div>
+        </header>
+        <main id="main-content" class="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-7 pt-6 sm:pt-9 pb-14" tabindex="-1"></main>
+        <footer class="no-print border-t border-line bg-paper/60 text-muted text-sm text-center px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <p>${esc(D.title)}</p>
+        </footer>`;
+      shellReady = true;
+    }
+
+    function updateHeader() {
+      initShell();
+      document.querySelectorAll('#main-nav [data-nav]').forEach(btn => {
+        const active = btn.dataset.nav === state.page;
+        btn.className = active
+          ? 'min-h-[44px] py-2 text-base sm:text-lg relative bg-transparent border-0 font-bold text-brand after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[3px] after:rounded-full after:bg-brand'
+          : 'min-h-[44px] py-2 text-base sm:text-lg relative bg-transparent border-0 text-muted hover:text-ink';
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+      const adminBtn = $('admin-trigger');
+      const label = B().checkingAdmin ? '確認權限中…' : B().admin ? '管理設定' : B().user ? '帳號資訊' : '管理者登入';
+      adminBtn.disabled = B().checkingAdmin;
+      adminBtn.innerHTML = `${icon('settings', 'w-4 h-4 shrink-0')}<span>${label}</span>`;
+    }
+
+    function renderView({ force = false } = {}) {
+      updateHeader();
+      const targetView = state.page === 'history'
+        ? (state.mode === 'archive' ? 'weekly' : 'history')
+        : state.page;
+
+      if (targetView === 'weekly') {
+        if (force || currentViewKey !== 'weekly') {
+          currentViewKey = 'weekly';
+          mountWeeklyShell();
+        }
+        updateWeeklyContent();
+      } else if (targetView === 'history') {
+        if (force || currentViewKey !== 'history') {
+          currentViewKey = 'history';
+          renderHistoryView();
+        }
+      } else if (targetView === 'knowledge') {
+        if (force || currentViewKey !== 'knowledge') {
+          currentViewKey = 'knowledge';
+          mountKnowledgeShell();
+        }
+        renderKnowledgeList();
+      }
+    }
+
+    function mountWeeklyShell() {
+      $('main-content').innerHTML = `
+        <div id="period-bar" class="no-print flex flex-wrap items-center justify-between gap-3 mb-5"></div>
+        <div id="custom-period" class="no-print"></div>
+        <div id="archive-note" class="no-print"></div>
+
+        <section class="mb-7" aria-labelledby="report-period">
+          <p id="report-label" class="text-sm sm:text-base font-semibold text-brand mb-1"></p>
+          <h1 id="report-period" class="text-2xl sm:text-3xl font-bold tracking-tight text-ink tabular-nums"></h1>
+          <p id="report-count" class="text-sm sm:text-base text-muted mt-1.5"></p>
+        </section>
+
+        <section id="highlights" class="highlights bg-paper border border-line rounded-xl p-5 sm:p-7 mb-7" aria-labelledby="highlights-title" hidden></section>
+
+        <section class="bg-paper border border-line rounded-xl p-4 sm:p-7" aria-labelledby="list-title">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
+            <h2 id="list-title" class="text-xl sm:text-2xl font-bold text-ink"></h2>
+            <div class="no-print w-full lg:w-auto lg:min-w-[360px]">
+              <p id="export-label" class="text-sm text-muted lg:text-right mb-2" aria-live="polite"></p>
+              <div class="grid grid-cols-3 gap-2">
+                ${[['xlsx', 'Excel'], ['docx', 'Word'], ['pptx', 'PowerPoint']].map(([fmt, label]) => `
+                  <button type="button" data-action="export" data-format="${fmt}"
+                    class="export-btn min-h-[46px] px-2.5 rounded-lg border border-field bg-paper hover:bg-soft hover:border-brand text-sm sm:text-base font-semibold text-ink inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed">
+                    ${icon('download', 'hidden sm:inline-block w-4 h-4 shrink-0')}<span>${label}</span>
+                  </button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <form id="filter-form" class="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_150px_165px] gap-2.5 mb-4" role="search">
+            <label class="relative flex items-center sm:col-span-2 lg:col-span-1">
+              <span class="sr-only">搜尋標題、摘要或來源</span>
+              <span class="absolute left-3.5 text-muted pointer-events-none">${icon('search', 'w-5 h-5')}</span>
+              <input id="search-input" type="search" placeholder="搜尋標題、摘要或來源" value="${esc(state.search)}" autocomplete="off"
+                class="min-h-[46px] w-full pl-11 pr-3 rounded-lg border border-field bg-paper text-base text-ink">
+            </label>
+            <label class="min-w-0">
+              <span class="sr-only">篩選主題</span>
+              <select id="topic-filter" class="min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink">
+                <option value="">全部主題</option>
+                ${D.topics.map(t => `<option value="${esc(t)}" ${state.topic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="min-w-0">
+              <span class="sr-only">篩選來源地區</span>
+              <select id="region-filter" class="min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink">
+                <option value="">全部地區</option>
+                <option value="國內" ${state.region === '國內' ? 'selected' : ''}>國內</option>
+                <option value="國外" ${state.region === '國外' ? 'selected' : ''}>國外</option>
+                <option value="unknown" ${state.region === 'unknown' ? 'selected' : ''}>未標示</option>
+              </select>
+            </label>
+            <label class="min-w-0 sm:col-span-2 lg:col-span-1">
+              <span class="sr-only">篩選來源類型</span>
+              <select id="type-filter" class="min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink">
+                <option value="">全部類型</option>
+                ${D.sourceTypes.map(t => `<option value="${esc(t)}" ${state.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+              </select>
+            </label>
+          </form>
+
+          <div class="no-print flex flex-wrap items-center justify-between gap-3 py-3 border-b border-line text-sm sm:text-base text-muted">
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="inline-flex items-center gap-2 min-h-[44px] cursor-pointer text-ink">
+                <input type="checkbox" id="select-all">
+                <span>選取全部文章</span>
+              </label>
+              <span id="result-count" role="status" aria-live="polite"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <span id="selection-count" class="font-medium text-brand" aria-live="polite"></span>
+              <button type="button" id="reset-filters" data-action="reset-filters" class="min-h-[40px] bg-transparent border-0 text-brand underline underline-offset-4">清除篩選</button>
+              <button type="button" id="clear-selection" data-action="clear-selection" class="min-h-[40px] bg-transparent border-0 text-brand underline underline-offset-4">取消選取</button>
+            </div>
+          </div>
+
+          <div id="news-list"></div>
+          <div id="load-more" class="no-print text-center mt-6"></div>
+        </section>`;
+    }
+
+    function updateWeeklyContent() {
+      const periodBar = $('period-bar');
+      if (!periodBar) return;
+
+      const updatedText = U.timeText(B().snapshot?.generatedAt || B().status?.lastSuccessAt);
+      periodBar.innerHTML = `
+        ${state.page === 'history'
+          ? `<button type="button" data-action="history" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft hover:border-brand text-base font-medium">選擇其他週次</button>`
+          : `<div class="grid grid-cols-3 sm:flex gap-2 w-full sm:w-auto" role="group" aria-label="資料期間">
+              ${[['current', '本週資訊'], ['previous', '上週週報'], ['custom', '自訂期間']].map(([m, label]) => `
+                <button type="button" data-action="period" data-mode="${m}" aria-pressed="${state.mode === m}"
+                  class="min-h-[44px] px-3 sm:px-5 rounded-lg border text-sm sm:text-base font-semibold whitespace-nowrap transition-colors ${state.mode === m ? 'bg-brand text-white border-brand' : 'bg-paper text-ink border-field hover:bg-soft hover:border-brand'}">${label}</button>`).join('')}
+            </div>`}
+        <div class="flex items-center gap-2 text-sm text-muted">
+          <span>更新時間：${esc(updatedText)}</span>
+          <button type="button" data-action="reload" title="重新讀取資料" aria-label="重新讀取資料"
+            class="min-h-[40px] px-2.5 rounded-lg border border-line bg-paper hover:bg-soft hover:border-brand inline-flex items-center gap-1 text-sm text-ink">
+            ${icon('refresh', 'w-4 h-4')}<span class="hidden sm:inline">重新整理</span>
+          </button>
+        </div>`;
+
+      renderDateForm();
+      $('archive-note').innerHTML = state.mode === 'archive' ? weekSearchNote(state.publicWeek) : '';
+      $('report-label').textContent = modeLabel();
+      $('report-period').textContent = U.period(state.from, state.to);
+      $('list-title').textContent = `${scopeLabel()}資訊`;
+
+      /* 同步篩選控制項狀態而不打斷使用者輸入 */
+      const searchEl = $('search-input');
+      if (searchEl && document.activeElement !== searchEl && searchEl.value !== state.search) searchEl.value = state.search;
+      if ($('topic-filter')) $('topic-filter').value = state.topic;
+      if ($('region-filter')) $('region-filter').value = state.region;
+      if ($('type-filter')) $('type-filter').value = state.type;
+
+      renderHighlights();
+      renderList();
+    }
+
+    function renderDateForm() {
+      const box = $('custom-period');
+      if (!box) return;
+      if (!state.customOpen) { box.innerHTML = ''; return; }
+      if (box.querySelector('#date-form')) return;
+      box.innerHTML = `
+        <form id="date-form" class="flex flex-col sm:flex-row sm:items-end gap-3 bg-paper border border-line rounded-xl p-4 sm:p-5 mb-5">
+          ${dateField('custom-from', 'from', '開始日期', state.draftFrom ?? U.today())}
+          ${dateField('custom-to', 'to', '結束日期', state.draftTo ?? U.today())}
+          <button type="submit" class="min-h-[46px] px-5 rounded-lg border border-brand bg-brand hover:bg-brand-dark text-white text-base font-semibold whitespace-nowrap">套用期間</button>
+          <p id="date-error" class="w-full text-sm text-danger empty:hidden" role="alert"></p>
+        </form>`;
+    }
+
+    function renderHighlights() {
+      const node = $('highlights');
+      if (!node) return;
+      const items = periodItems();
+      node.hidden = !['current', 'previous', 'archive'].includes(state.mode) || B().loading || !!B().error || !items.length;
+      if (node.hidden) { node.innerHTML = ''; return; }
+      node.innerHTML = `
+        <h2 id="highlights-title" class="text-xl sm:text-2xl font-bold text-ink mb-3">收錄新聞一覽</h2>
+        <ol class="list-decimal pl-6 space-y-1.5 text-base sm:text-lg">
+          ${items.map(item => `
+            <li class="break-words">
+              <a href="#article-${esc(item.id)}" data-action="jump-article" data-id="${esc(item.id)}"
+                class="grid grid-cols-[minmax(0,1fr)_max-content] items-start gap-3 py-1 px-1.5 -mx-1.5 rounded-md text-ink no-underline hover:bg-soft hover:text-brand">
+                <span>${esc(item.title)}</span>
+                <time datetime="${esc(U.articleDay(item))}" class="text-sm text-muted tabular-nums whitespace-nowrap pt-0.5">${esc(U.articleDay(item).replaceAll('-', '/'))}</time>
+              </a>
+            </li>`).join('')}
+        </ol>`;
+    }
+
+    function jumpArticle(id) {
+      let items = filtered();
+      let idx = items.findIndex(item => item.id === id);
+      if (idx < 0) {
+        resetFilters();
+        items = filtered();
+        idx = items.findIndex(item => item.id === id);
+        if (idx < 0) return;
+        state.limit = Math.max(state.limit, idx + 1);
+        updateWeeklyContent();
+      } else if (idx >= state.limit) {
+        state.limit = idx + 1;
+        renderList();
+      }
+      const card = $('article-' + id);
+      card?.querySelector('.article-title')?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: 'start' });
+    }
+
+    function renderList() {
+      const listEl = $('news-list');
+      if (!listEl) return;
+      const all = periodItems();
+      const items = filtered();
+
+      if (B().loading || B().error) {
+        $('report-count').textContent = B().loading ? '讀取資料中…' : '連線尚未完成';
+        $('result-count').textContent = '';
+        listEl.innerHTML = B().loading
+          ? '<div class="flex items-center justify-center gap-3 py-16 text-muted"><span class="spinner"></span><span>讀取資訊中…</span></div>'
+          : `<div class="my-4 p-8 border border-dashed border-field rounded-xl text-center text-muted">
+              <h3 class="text-xl font-bold text-ink mb-2">暫時無法讀取資訊</h3>
+              <p class="text-base mb-5">${esc(B().error)}</p>
+              <button type="button" data-action="reload" class="min-h-[46px] px-5 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium text-ink">重新讀取</button>
+            </div>`;
+        $('load-more').innerHTML = '';
+        renderSelection();
+        return;
+      }
+
+      const domestic = all.filter(item => item.region === '國內').length;
+      const foreign = all.filter(item => item.region === '國外').length;
+      const unknown = all.length - domestic - foreign;
+      $('report-count').textContent = `${all.length} 則資訊 · 國內 ${domestic}・國外 ${foreign}${unknown ? '・未標示 ' + unknown : ''}`;
+      $('result-count').textContent = items.length === all.length ? `${all.length} 則資訊` : `符合 ${items.length} / ${all.length} 則`;
+
+      if (!items.length) {
+        listEl.innerHTML = `
+          <div class="my-4 p-8 border border-dashed border-field rounded-xl text-center text-muted">
+            <h3 class="text-xl font-bold text-ink mb-2">${all.length ? '沒有符合條件的資訊' : '所選期間沒有已收錄的文章。'}</h3>
+            <p class="text-base mb-5">${all.length ? '請調整關鍵字、主題、地區或類型篩選條件。' : '可切換其他期間查看已收錄的資訊。'}</p>
+            <button type="button" data-action="${all.length ? 'reset-filters' : state.mode === 'previous' ? 'history' : 'previous'}"
+              class="min-h-[46px] px-5 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium text-ink">
+              ${all.length ? '清除篩選' : state.mode === 'previous' ? '查看歷史週報' : '查看上週週報'}
+            </button>
+          </div>`;
+        $('load-more').innerHTML = '';
+        renderSelection();
+        return;
+      }
+
+      listEl.innerHTML = `<div class="divide-y divide-line">
+        ${items.slice(0, state.limit).map(item => {
+          const checked = state.selected.has(item.id);
+          return `<article id="article-${esc(item.id)}" class="news-item grid grid-cols-[24px_minmax(0,1fr)] gap-3 sm:gap-4 py-5 sm:py-6 px-2 -mx-2 rounded-lg transition-colors ${checked ? 'bg-selected/60' : ''}">
+            <label class="no-print flex items-start justify-center pt-1 cursor-pointer">
+              <input type="checkbox" data-select="${esc(item.id)}" ${checked ? 'checked' : ''} aria-label="勾選：${esc(item.title)}">
+            </label>
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted mb-1.5">
+                <time datetime="${esc(U.articleDay(item))}" class="tabular-nums">${esc(U.dateText(item))}</time>
+                ${item.region ? `<span>· ${esc(item.region)}</span>` : ''}
+                <span>· ${esc(item.source)}</span>
+                ${item.bank ? `<span>· ${esc(item.bank)}</span>` : ''}
+              </p>
+              <h3 class="text-lg sm:text-xl font-bold leading-snug mb-2 break-words">
+                <button type="button" data-action="detail" data-id="${esc(item.id)}"
+                  class="article-title text-left bg-transparent border-0 p-0 text-ink hover:text-brand hover:underline underline-offset-4">
+                  ${esc(item.title)}
+                </button>
+              </h3>
+              <p class="text-base sm:text-[17px] leading-relaxed text-ink/90 break-words">${esc(item.summary)}</p>
+              <div class="flex flex-wrap items-center justify-between gap-3 mt-3.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-block px-2.5 py-0.5 rounded bg-soft text-muted text-sm">${esc(item.topics[0] || '相關資訊')}</span>
+                  ${item.normalizedType ? `<span class="inline-block px-2.5 py-0.5 rounded border border-line text-muted text-sm">${esc(item.normalizedType)}</span>` : ''}
+                </div>
+                <button type="button" data-action="detail" data-id="${esc(item.id)}"
+                  class="no-print min-h-[40px] px-1 inline-flex items-center gap-1 bg-transparent border-0 text-brand underline underline-offset-4 text-base font-medium whitespace-nowrap">
+                  <span>閱讀內容</span><span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+          </article>`;
+        }).join('')}
+      </div>`;
+
+      $('load-more').innerHTML = items.length > state.limit
+        ? `<button type="button" data-action="more" class="min-h-[46px] px-6 rounded-lg border border-field bg-paper hover:bg-soft hover:border-brand text-base font-medium text-ink">載入更多（剩餘 ${items.length - state.limit} 則）</button>`
+        : '';
+
+      renderSelection();
+    }
+
+    function renderSelection() {
+      const selectAll = $('select-all');
+      if (!selectAll) return;
+      const items = filtered();
+      const visibleIds = new Set(items.map(i => i.id));
+      state.selected = new Set([...state.selected].filter(id => visibleIds.has(id)));
+      const count = state.selected.size;
+      selectAll.checked = items.length > 0 && count === items.length;
+      selectAll.indeterminate = count > 0 && count < items.length;
+      selectAll.disabled = !items.length || B().loading;
+      $('selection-count').textContent = count ? `已選取 ${count} 則` : '';
+      $('clear-selection').hidden = !count;
+      $('reset-filters').hidden = !(state.search || state.topic || state.region || state.type);
+      $('export-label').textContent = state.busy
+        ? '正在產生下載檔案…'
+        : count ? `下載已選取的 ${count} 則` : `下載目前列表全部 ${items.length} 則`;
+      document.querySelectorAll('.export-btn').forEach(btn => {
+        btn.disabled = state.busy || B().loading || !!B().error || !items.length;
+      });
+    }
+
+    function resetFilters() {
+      state.search = '';
+      state.topic = '';
+      state.region = '';
+      state.type = '';
+      state.selected.clear();
+      state.limit = 8;
+    }
+
+    async function setPeriod(mode, from, to) {
+      state.mode = mode;
+      state.page = mode === 'archive' ? 'history' : 'weekly';
+      Object.assign(state, from ? { from, to } : U.bounds(mode));
+      state.customOpen = mode === 'custom';
+      state.draftFrom = state.from;
+      state.draftTo = state.to;
+      state.publicWeek = null;
+      resetFilters();
+      renderView({ force: true });
+      const rangeReq = PlatformBackend.loadRange(state.from, state.to, { preferArchive: mode === 'previous' });
+      if (mode === 'archive') readWeek(state.from);
+      await rangeReq;
+    }
+
+    function weekSearchNote(week) {
+      if (!week?.dayResults) return '';
+      const unsearched = week.dayResults
+        .filter(day => day.date <= U.today() && !(day.searched ?? day.status !== 'not-started'))
+        .map(day => day.date.slice(5).replace('-', '/'));
+      const text = unsearched.length
+        ? '尚未搜尋：' + unsearched.join('、')
+        : (week.dayResults.some(day => day.date > U.today()) ? '本週截至今天都已搜尋過。' : '本週每天都已搜尋過。');
+      return `<p class="text-sm text-muted mb-4">${esc(text)}</p>`;
+    }
+
+    function historyDayPicker(week) {
+      if (!week?.dayResults) return '';
+      return `<div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 my-3" aria-label="選擇回補日期">
+        ${week.dayResults.map(day => {
+          const active = day.date === state.historyDate;
+          const searched = day.searched ?? day.status !== 'not-started';
+          const future = day.date > U.today();
+          return `<button type="button" data-action="history-jump" data-date="${esc(day.date)}"
+            aria-pressed="${active}" ${future ? 'disabled' : ''}
+            class="min-h-[68px] px-1 py-2 rounded-lg border flex flex-col items-center justify-center gap-1 text-center transition-colors disabled:opacity-40 ${active ? 'border-brand ring-2 ring-brand bg-soft' : searched ? 'border-field bg-soft/60 hover:border-brand' : 'border-line bg-paper hover:border-brand'}">
+            <strong class="text-sm font-semibold tabular-nums">${esc(day.date.slice(5).replace('-', '/'))}</strong>
+            <small class="text-xs ${searched ? 'text-brand font-semibold' : 'text-muted'}">${searched ? '已搜尋' : '未搜尋'}</small>
+          </button>`;
+        }).join('')}
+      </div>`;
+    }
+
+    async function readWeek(from) {
+      if (!B().admin) return;
+      try {
+        const week = await PlatformBackend.call(D.functions.historyStatus, { date: from, weekOnly: true }, { timeout: 20000 });
+        if (state.mode === 'archive' && state.from === from && B().admin) {
+          state.publicWeek = week;
+          updateWeeklyContent();
+        }
+      } catch {
+        if (state.mode === 'archive' && state.from === from) toast('暫時無法讀取搜尋紀錄。');
+      }
+    }
+
+    /* 歷史週報頁 */
+    function renderHistoryView() {
+      $('main-content').innerHTML = `
+        <div class="mb-6">
+          <h1 class="text-2xl sm:text-3xl font-bold text-ink">歷史週報</h1>
+          <p class="text-base text-muted mt-1.5">選擇任一日期，系統會自動切換至該週（週一至週日）的收錄文章。</p>
+        </div>
+        <form id="history-week-form" class="flex flex-col sm:flex-row sm:items-end gap-3 max-w-xl bg-paper border border-line rounded-xl p-5">
+          ${dateField('archive-date', 'date', '選擇該週任一天', state.archiveDate ?? U.today())}
+          <button type="submit" class="min-h-[46px] px-6 rounded-lg bg-brand hover:bg-brand-dark text-white text-base font-semibold whitespace-nowrap">查看週報</button>
+        </form>`;
+    }
+
+    /* 知識庫頁 */
+    function mountKnowledgeShell() {
+      $('main-content').innerHTML = `
+        <h1 class="text-2xl sm:text-3xl font-bold text-ink mb-6">知識庫</h1>
+        <section class="bg-paper border border-line rounded-xl p-4 sm:p-7">
+          <form id="knowledge-filter" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_210px] gap-3 mb-5" role="search">
+            <label class="relative flex items-center">
+              <span class="sr-only">搜尋名詞、縮寫、中譯或解釋</span>
+              <span class="absolute left-3.5 text-muted pointer-events-none">${icon('search', 'w-5 h-5')}</span>
+              <input id="knowledge-search" type="search" placeholder="搜尋名詞、縮寫、中譯或解釋" value="${esc(state.knowledgeSearch)}" autocomplete="off"
+                class="min-h-[46px] w-full pl-11 pr-3 rounded-lg border border-field bg-paper text-base text-ink">
+            </label>
+            <label class="min-w-0">
+              <span class="sr-only">主題篩選</span>
+              <select id="knowledge-topic" class="min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink">
+                <option value="">全部主題</option>
+                ${knowledgeTopics.map(t => `<option value="${esc(t)}" ${state.knowledgeTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+              </select>
+            </label>
+          </form>
+          <div class="hidden md:grid md:grid-cols-[minmax(180px,1fr)_96px_minmax(130px,180px)_minmax(0,1.35fr)] gap-5 py-3 border-b-2 border-line text-sm font-semibold text-muted" aria-hidden="true">
+            <span>名詞</span><span>縮寫</span><span>中譯</span><span>解釋</span>
+          </div>
+          <div id="knowledge-list"></div>
+        </section>`;
+    }
+
+    function renderKnowledgeList() {
+      const box = $('knowledge-list');
+      if (!box) return;
+      if (B().knowledgeLoading && !(B().knowledge || []).length) {
+        box.innerHTML = '<div class="flex items-center justify-center gap-3 py-14 text-muted" role="status"><span class="spinner"></span><span>讀取知識庫中…</span></div>';
+        return;
+      }
+      if (B().knowledgeError && !(B().knowledge || []).length) {
+        box.innerHTML = `<div class="my-4 p-8 border border-dashed border-field rounded-xl text-center text-muted">
+          <h2 class="text-xl font-bold text-ink mb-2">暫時無法讀取知識庫</h2>
+          <p class="text-base mb-5">${esc(B().knowledgeError)}</p>
+          <button type="button" data-action="reload-knowledge" class="min-h-[46px] px-5 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium text-ink">重新讀取</button>
+        </div>`;
+        return;
+      }
+      const norm = v => String(v || '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, '');
+      const q = norm(state.knowledgeSearch);
+      const items = (B().knowledge || []).map(x => {
+        const validTopics = (Array.isArray(x.topics) ? x.topics : []).filter(t => knowledgeTopics.includes(t));
+        return { ...x, topics: validTopics.length ? validTopics : ['其他'], view: U.knowledgeFields(x) };
+      }).filter(x =>
+        (!state.knowledgeTopic || x.topics.includes(state.knowledgeTopic)) &&
+        (!q || [x.view.term, x.view.abbreviation, x.view.translation, x.view.definition, ...(x.aliases || [])].some(v => norm(v).includes(q)))
+      );
+
+      const warnHtml = B().knowledgeError
+        ? `<p class="text-sm text-muted py-2" role="status">部分詞條無法更新：${esc(B().knowledgeError)}。已載入內容仍可查閱。</p>`
+        : '';
+
+      if (!items.length) {
+        box.innerHTML = warnHtml + '<div class="py-12 text-center text-muted"><h2 class="text-xl font-bold text-ink mb-1">沒有符合的詞條</h2><p class="text-base">請調整關鍵字或主題。</p></div>';
+        return;
+      }
+
+      /* 修正手機版無中譯詞條時不再強制顯示「中譯：—」 */
+      box.innerHTML = warnHtml + `<div class="divide-y divide-line">
+        ${items.map(x => `
+          <article class="py-5 grid grid-cols-1 md:grid-cols-[minmax(180px,1fr)_96px_minmax(130px,180px)_minmax(0,1.35fr)] gap-2 md:gap-5 items-start">
+            <div class="flex items-baseline justify-between gap-3 md:block">
+              <h2 class="text-lg font-bold text-ink break-words">${esc(x.view.term)}</h2>
+              ${x.view.abbreviation !== '—' ? `<span class="md:hidden text-sm font-semibold text-muted shrink-0">${esc(x.view.abbreviation)}</span>` : ''}
+            </div>
+            <span class="hidden md:block text-base text-muted break-words">${esc(x.view.abbreviation)}</span>
+            ${x.view.hasTranslation
+              ? `<span class="text-base font-semibold md:font-normal text-brand md:text-ink break-words"><span class="md:hidden font-normal text-muted">中譯：</span>${esc(x.view.translation)}</span>`
+              : `<span class="hidden md:block text-base text-muted">—</span>`}
+            <p class="text-base leading-relaxed text-ink/90 break-words">${esc(x.view.definition)}</p>
+          </article>`).join('')}
+      </div>`;
+    }
+
+    /* =========================================================================
+       9. 文章詳情與管理員對話框
+       ========================================================================= */
+    function openModal(dialog) {
+      if (!dialog.open) {
+        returnFocus.set(dialog, document.activeElement);
+        dialog.showModal();
+      }
+      const scroller = dialog.querySelector('.dialog-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    }
+
+    function closeModal(dialog) {
+      if (dialog?.open) dialog.close();
+    }
+
+    function openDetail(id) {
+      const item = B().articles.find(a => a.id === id);
+      if (!item) return;
+      const region = U.articleRegion(item);
+      const files = U.attachments(item);
+      const alts = item.alternateSources || [];
+      const dialog = $('detail-dialog');
+      dialog.innerHTML = `
+        <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-paper">
+          <span class="text-sm font-semibold text-brand">文章詳情</span>
+          <button type="button" data-action="close-detail" aria-label="關閉內容"
+            class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center">${icon('close')}</button>
+        </div>
+        <div class="dialog-scroll px-5 sm:px-8 py-6 space-y-6">
+          <div>
+            <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted mb-2.5">
+              <span>${esc(U.dateText(item))}</span>
+              ${region ? `<span>· ${esc(region)}</span>` : ''}
+              <span>· ${esc(item.source)}</span>
+            </p>
+            <h2 id="detail-title" class="text-xl sm:text-2xl font-bold leading-snug text-ink break-words">${esc(item.title)}</h2>
+          </div>
+          <section>
+            <h3 class="text-lg font-bold text-brand border-l-4 border-brand pl-3 mb-2">重點摘要</h3>
+            <p class="text-base sm:text-lg leading-relaxed text-ink whitespace-pre-line break-words">${esc(item.summary)}</p>
+          </section>
+          ${item.implication ? `
+            <section>
+              <h3 class="text-lg font-bold text-brand border-l-4 border-brand pl-3 mb-2">值得關注</h3>
+              <p class="text-base sm:text-lg leading-relaxed text-ink whitespace-pre-line break-words">${esc(item.implication)}</p>
+            </section>` : ''}
+          ${files.length ? `
+            <section>
+              <h3 class="text-lg font-bold text-brand border-l-4 border-brand pl-3 mb-2">附件</h3>
+              <ul class="list-disc pl-6 space-y-1.5">
+                ${files.map(file => `<li><a href="${esc(file.url)}" target="_blank" rel="noopener noreferrer" class="text-brand underline underline-offset-4 break-all inline-flex items-center gap-1">${esc(file.name)}${icon('external', 'w-4 h-4')}</a></li>`).join('')}
+              </ul>
+            </section>` : ''}
+          ${alts.length ? `
+            <section>
+              <h3 class="text-lg font-bold text-brand border-l-4 border-brand pl-3 mb-2">相關報導</h3>
+              <div class="space-y-1.5">
+                ${alts.map(s => `<p><a href="${esc(U.safeURL(s.url))}" target="_blank" rel="noopener noreferrer" class="text-brand underline underline-offset-4">${esc(s.source)}</a></p>`).join('')}
+              </div>
+            </section>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-3 px-5 sm:px-8 py-4 border-t border-line bg-soft/70">
+          ${U.safeURL(item.url) ? `<a href="${esc(U.safeURL(item.url))}" target="_blank" rel="noopener noreferrer"
+            class="min-h-[44px] px-4 rounded-lg border border-brand bg-brand hover:bg-brand-dark text-white text-base font-semibold no-underline inline-flex items-center gap-1.5">查看原文${icon('external', 'w-4 h-4')}</a>` : ''}
+          <button type="button" data-action="detail-select" data-id="${esc(id)}"
+            class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium text-ink">${state.selected.has(id) ? '取消勾選' : '加入下載'}</button>
+          ${B().admin && !B().snapshot ? `
+            <div class="ml-auto flex items-center gap-3">
+              <button type="button" data-action="edit" data-id="${esc(id)}" class="min-h-[40px] px-2 bg-transparent border-0 text-brand underline underline-offset-4 text-base">編輯</button>
+              <button type="button" data-action="hide" data-id="${esc(id)}" class="min-h-[40px] px-2 bg-transparent border-0 text-danger underline underline-offset-4 text-base">移除</button>
+            </div>` : ''}
+        </div>`;
+      openModal(dialog);
+    }
+
+    function openAccount() {
+      if (B().checkingAdmin) return;
+      if (B().admin) { renderSettingsDialog(false); return; }
+      if (!B().user) {
+        accountRequested = true;
+        PlatformBackend.signIn().catch(error => {
+          accountRequested = false;
+          toast(error.message);
+        });
+        return;
+      }
+      const dialog = $('settings-dialog');
+      dialog.innerHTML = `
+        <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-paper">
+          <h2 id="settings-title" class="text-xl font-bold text-ink">帳號資訊</h2>
+          <button type="button" data-action="close-settings" aria-label="關閉帳號資訊"
+            class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center">${icon('close')}</button>
+        </div>
+        <div class="dialog-scroll px-5 sm:px-7 py-6 space-y-4">
+          <p class="text-base font-medium text-ink break-all">${esc(B().user.email)}</p>
+          <p class="text-sm text-muted">此帳號尚未設定管理權限。</p>
+          <label class="block">
+            <span class="block text-sm font-medium text-muted mb-1.5">Firebase UID</span>
+            <input id="uid-value" readonly value="${esc(B().user.uid)}"
+              class="min-h-[46px] w-full px-3 rounded-lg border border-field bg-soft/40 text-sm font-mono text-ink">
+          </label>
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" data-action="copy-uid" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">複製 UID</button>
+            <button type="button" data-action="logout" class="min-h-[44px] px-3 bg-transparent border-0 text-brand underline underline-offset-4 text-base">登出</button>
+          </div>
+        </div>`;
+      openModal(dialog);
+    }
+
+    /* 文章新增／編輯表單（已移除 html-draft.html 連結） */
+    function articleForm(item) {
+      const edit = !!item;
+      const inputCls = 'min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink';
+      const areaCls = 'w-full px-3 py-2.5 rounded-lg border border-field bg-paper text-base text-ink leading-relaxed resize-y';
+      const labelCls = 'block text-sm font-medium text-muted mb-1.5';
+      return `<form id="${edit ? 'edit' : 'article'}-form" class="space-y-4 mt-2" ${edit ? `data-id="${esc(item.id)}"` : ''}>
+        <div>
+          <label class="${labelCls}">資訊標題</label>
+          <input name="title" required maxlength="180" value="${esc(item?.title || '')}" class="${inputCls}">
+        </div>
+        ${edit ? `
+          <div>
+            <label class="${labelCls}">重點摘要</label>
+            <textarea name="summary" required rows="6" maxlength="${D.summaryLimit}" class="${areaCls}">${esc(item.summary)}</textarea>
+          </div>
+          <div>
+            <label class="${labelCls}">值得關注</label>
+            <textarea name="implication" rows="4" maxlength="800" class="${areaCls}">${esc(item.implication)}</textarea>
+          </div>
+          <div>
+            <label class="${labelCls}">主要主題</label>
+            <select name="topic" class="${inputCls}">
+              ${D.topics.map(t => `<option value="${esc(t)}" ${item.topics?.[0] === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            </select>
+          </div>
+          ${U.attachments(item).length ? `
+            <fieldset class="p-4 rounded-lg border border-line bg-soft/30 space-y-2">
+              <legend class="text-sm font-semibold text-ink px-1">檢查本文附件（勾選要移除的錯誤連結）</legend>
+              <p class="text-xs text-muted">只有你勾選的附件會移除；原文網址及新聞內容保留。</p>
+              ${U.attachments(item).map(f => `
+                <label class="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                  <input type="checkbox" name="removeAttachment" value="${esc(f.url)}" class="mt-0.5 shrink-0">
+                  <span class="break-all">移除：${esc(f.name)} <small class="block text-muted">${esc(f.url)}</small></span>
+                </label>`).join('')}
+            </fieldset>` : ''}
+        ` : `
+          <div>
+            <label class="${labelCls}">原文網址</label>
+            <input name="url" type="url" required placeholder="https://" value="" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">來源名稱</label>
+            <input name="source" required maxlength="100" class="${inputCls}">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="${labelCls}">類型</label>
+              <select name="type" class="${inputCls}">
+                ${D.sourceTypes.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="${labelCls}">來源地區</label>
+              <select name="region" class="${inputCls}">
+                <option value="國內">國內</option>
+                <option value="國外">國外</option>
+              </select>
+            </div>
+          </div>
+          ${dateField('publication-date', 'date', '發布日期（選填）', '', false)}
+          <div>
+            <label class="${labelCls}">公開文字（選填）</label>
+            <textarea name="manualText" rows="5" maxlength="18000" placeholder="原網站讀取受限時，可貼入同一網址的公開文字，至少 100 字。" class="${areaCls}"></textarea>
+          </div>`}
+        <p id="form-error" class="text-sm text-danger whitespace-pre-line empty:hidden" role="alert"></p>
+        <button type="submit" ${state.busy ? 'disabled' : ''}
+          class="min-h-[46px] px-6 rounded-lg bg-brand hover:bg-brand-dark text-white text-base font-semibold disabled:opacity-50">
+          ${state.busy ? '處理中…' : edit ? '儲存修改' : '擷取並整理'}
+        </button>
+      </form>`;
+    }
+
+    function pendingLabel(item) {
+      if (item.errorCode === 'SERVICE' || /Gemini 暫時/.test(item.reason || '')) return 'Gemini 暫時異常';
+      if (item.errorCode === 'RATE_LIMIT' || /額度|頻率限制/.test(item.reason || '')) return '額度或頻率限制';
+      return /等待下一次/.test(item.reason || '等待下一次') ? '排隊中' : '來源或文章處理未完成';
+    }
+
+    function pendingSection() {
+      const backend = B();
+      const items = backend.pendingItems || [];
+      const total = Number(backend.pendingTotal) || items.length;
+      const warnSources = (backend.sources || []).filter(x => x.enabled && !x.deleted && x.lastError);
+      return `<section class="mt-6 pt-5 border-t border-line space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-lg font-bold text-ink">待處理與來源狀態</h3>
+          <button type="button" data-action="reload-pending" ${state.busy || backend.pendingLoading ? 'disabled' : ''}
+            class="min-h-[40px] bg-transparent border-0 text-brand underline underline-offset-4 text-sm">重新讀取</button>
+        </div>
+        <p class="text-base text-muted">${total ? `尚有 ${total} 篇資訊等待處理，後續更新會接續。` : '目前沒有等待處理的資訊。'}</p>
+        ${backend.pendingError ? `<p class="text-sm text-danger" role="alert">待處理清單暫時無法讀取：${esc(backend.pendingError)}</p>` : ''}
+        ${total ? `
+          <details class="p-3.5 rounded-lg border border-line bg-paper" data-key="pending-details">
+            <summary class="cursor-pointer font-semibold text-base text-ink">查看待處理文章（${total} 篇）</summary>
+            <div class="mt-3 mb-2">
+              <button type="button" data-action="skip-selected" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">一次略過（${pendingSelection.size}）</button>
+            </div>
+            <div class="max-h-80 overflow-y-auto divide-y divide-line pr-1">
+              ${items.map(x => `
+                <article class="py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-start" data-key="pending-${esc(x.id)}">
+                  <div class="min-w-0 break-words">
+                    <label class="inline-flex items-center gap-2 text-sm text-muted mb-1 cursor-pointer">
+                      <input type="checkbox" data-pending-choice="${esc(x.id)}" ${pendingSelection.has(x.id) ? 'checked' : ''}>
+                      <span>選取此篇</span>
+                    </label>
+                    <h4 class="text-base font-bold text-ink">${esc(x.title)}</h4>
+                    <p class="text-sm text-muted">${esc(x.source)}</p>
+                    <p class="text-xs text-muted mt-0.5">${esc(pendingLabel(x))}・${esc(x.reason || '等待下一次更新接續')}</p>
+                    ${U.safeURL(x.url) ? `<a href="${esc(U.safeURL(x.url))}" target="_blank" rel="noopener noreferrer" class="text-sm text-brand underline underline-offset-4">查看原文</a>` : ''}
+                  </div>
+                  <button type="button" data-action="skip-pending" data-id="${esc(x.id)}" ${state.busy ? 'disabled' : ''}
+                    class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium justify-self-start">略過</button>
+                </article>`).join('')}
+            </div>
+            ${backend.pendingCursor ? `<button type="button" data-action="more-pending" ${state.busy || backend.pendingLoading ? 'disabled' : ''} class="mt-3 min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">載入更多</button>` : ''}
+          </details>` : ''}
+        ${warnSources.length ? `
+          <details class="p-3.5 rounded-lg border border-line bg-paper" data-key="source-warnings">
+            <summary class="cursor-pointer font-semibold text-base text-ink">${warnSources.length} 個來源暫時無法讀取，其他來源仍會更新</summary>
+            <div class="mt-3 mb-2">
+              <button type="button" data-action="clear-source-warnings" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">清除已選</button>
+            </div>
+            <div class="max-h-80 overflow-y-auto divide-y divide-line pr-1">
+              ${warnSources.map(x => `
+                <article class="py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-start" data-key="warning-${esc(x.id)}">
+                  <div class="min-w-0 break-words">
+                    <label class="inline-flex items-center gap-2 text-sm text-muted mb-1 cursor-pointer">
+                      <input type="checkbox" data-warning-choice="${esc(x.id)}" ${warningSelection.has(x.id) ? 'checked' : ''}>
+                      <span>選取</span>
+                    </label>
+                    <h4 class="text-base font-bold text-ink">${esc(x.name)}</h4>
+                    <p class="text-sm text-muted whitespace-pre-line">${esc(x.lastError)}</p>
+                  </div>
+                  <button type="button" data-action="clear-source-warning" data-id="${esc(x.id)}"
+                    class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium justify-self-start">清除</button>
+                </article>`).join('')}
+            </div>
+          </details>` : ''}
+        ${backend.pendingLoading ? '<p class="text-sm text-muted" role="status">正在更新狀態…</p>' : ''}
+      </section>`;
+    }
+
+    /* 歷史回補錯誤紀錄 */
+    const historyIssueLabels = {
+      'source-rate-limit': '來源限流（HTTP 429）', 'source-timeout': '來源回應逾時',
+      'source-http': '來源網站回應錯誤', 'url-resolution': '網址解析',
+      'source-redirect': '網址轉址', 'source-format': '回應格式',
+      'source-empty': '空回應', 'date-unverified': '日期未驗證',
+      'gemini-rate-limit': 'Gemini 限流', 'gemini-service': 'Gemini 服務',
+      'worker-interrupted': '背景工作接續', 'worker-busy': '背景工作忙碌',
+      'article-processing': '文章處理', 'article-queue': '文章排隊',
+      'source-config': '來源設定', 'worker-status': '背景工作'
+    };
+    let historyIssueRequest = 0;
+    let historyIssues = { date: '', rows: null, loading: false, error: '' };
+    let historyIssueLimit = 40;
+    const historyIssuePanel = () => $('settings-dialog').querySelector('[data-history-issues]');
+
+    function historyIssueDetails() {
+      const { rows, loading, error } = historyIssues.date === state.historyDate ? historyIssues : {};
+      return `<details class="mt-3 p-3.5 rounded-lg border border-line bg-paper" data-history-issues data-key="history-issues-${esc(state.historyDate)}">
+        <summary class="cursor-pointer font-semibold text-base text-ink">錯誤紀錄</summary>
+        ${loading ? '<p class="text-sm text-muted mt-2" role="status">讀取錯誤紀錄中…</p>' : ''}
+        ${error ? `<p class="text-sm text-danger mt-2" role="alert">${esc(error)} <button type="button" data-action="reload-history-issues" class="ml-2 min-h-[38px] px-3 rounded border border-field bg-paper text-ink">重新讀取</button></p>` : ''}
+        ${rows?.length ? `
+          <div class="mt-3 mb-2">
+            <button type="button" data-action="clear-history-issues" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">清除本日全部錯誤紀錄</button>
+          </div>
+          <div class="max-h-80 overflow-y-auto divide-y divide-line pr-1">
+            ${rows.slice(0, historyIssueLimit).map(row => `
+              <article class="py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-start" data-key="history-issue-${esc(row.key)}">
+                <div class="min-w-0 break-words">
+                  <h4 class="text-sm font-bold text-ink">${esc(row.name)} · ${esc(historyIssueLabels[row.code] || '來源問題')}</h4>
+                  <p class="text-xs text-muted">${esc([row.stage, row.host, row.title].filter(Boolean).join(' · '))}</p>
+                  <p class="text-sm text-ink mt-1">${esc(row.reason)}</p>
+                </div>
+                <button type="button" data-action="clear-history-issue" data-id="${esc(row.key)}" data-occurrence="${esc(row.occurrence)}"
+                  class="min-h-[44px] px-3.5 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium whitespace-nowrap justify-self-start">清除此筆</button>
+              </article>`).join('')}
+          </div>
+          ${rows.length > historyIssueLimit ? `<button type="button" data-action="more-history-issues" class="mt-3 min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">顯示更多錯誤紀錄（${rows.length - historyIssueLimit} 筆）</button>` : ''}
+        ` : rows && !error && !loading ? '<p class="text-sm text-muted mt-2">目前沒有未清除的錯誤紀錄。</p>' : ''}
+      </details>`;
+    }
+
+    async function readHistoryIssues() {
+      if (!B().admin || state.settingsTab !== 'history' || !$('settings-dialog').open || !historyIssuePanel()?.open) return;
+      const date = state.historyDate;
+      const req = ++historyIssueRequest;
+      const prev = historyIssues.date === date ? historyIssues.rows : null;
+      historyIssues = { date, rows: prev, loading: !prev, error: '' };
+      if (!prev) renderSettingsDialog(true);
+      try {
+        const result = await PlatformBackend.call(D.functions.backfill, { operation: 'issues', date }, { timeout: 20000 });
+        if (req !== historyIssueRequest || date !== state.historyDate) return;
+        historyIssues = { date, rows: result.issues || [], loading: false, error: '' };
+      } catch {
+        if (req !== historyIssueRequest || date !== state.historyDate) return;
+        historyIssues = { date, rows: prev, loading: false, error: '暫時無法讀取錯誤紀錄。' };
+      }
+      if (B().admin && $('settings-dialog').open && state.settingsTab === 'history') renderSettingsDialog(true);
+    }
+
+    async function clearHistoryIssues(button, all) {
+      const date = state.historyDate;
+      const key = button.dataset.id;
+      const occurrence = button.dataset.occurrence;
+      return withControl('clear-history-issues:' + date, async version => {
+        ++historyIssueRequest;
+        const result = await PlatformBackend.call(
+          D.functions.backfill,
+          all ? { operation: 'clear-issues', date } : { operation: 'clear-issue', date, key, occurrence }
+        );
+        if (date !== state.historyDate || !B().admin || !$('settings-dialog').open || state.settingsTab !== 'history') return;
+        operationMessage(result.cleared ? '已清除錯誤紀錄。' : '這筆紀錄已更新。', version);
+        const restoreFocus = document.activeElement === button;
+        await readHistoryIssues();
+        if (restoreFocus && !button.isConnected) historyIssuePanel()?.querySelector('summary')?.focus({ preventScroll: true });
+      });
+    }
+
+    /* 輕量 DOM 差異更新（保留對話框內捲動位置與展開狀態） */
+    function updateDialogMarkup(dialog, html) {
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      const key = node => {
+        if (node.nodeType !== 1) return '';
+        if (node.id) return node.id + '|' + (node.dataset.id || '');
+        if (node.dataset.key) return node.dataset.key;
+        if (node.dataset.action) return [node.tagName, node.dataset.action, node.dataset.tab, node.dataset.id, node.dataset.date].join('|');
+        return '';
+      };
+      const same = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && key(a) === key(b);
+
+      function reconcile(parent, next) {
+        let cursor = parent.firstChild;
+        for (const wanted of [...next.childNodes]) {
+          const wantedKey = key(wanted);
+          let node = cursor;
+          if (wantedKey && (!node || !same(node, wanted))) node = [...parent.childNodes].find(n => same(n, wanted));
+          if (!node || !same(node, wanted)) { parent.insertBefore(wanted.cloneNode(true), cursor); continue; }
+          if (node !== cursor) parent.insertBefore(node, cursor);
+          if (node.nodeType === 3) {
+            if (node.data !== wanted.data) node.data = wanted.data;
+          } else if (node.nodeType === 1) {
+            for (const attr of [...node.attributes]) {
+              if (!wanted.hasAttribute(attr.name) && !['open', 'aria-busy'].includes(attr.name)) node.removeAttribute(attr.name);
+            }
+            for (const attr of [...wanted.attributes]) {
+              if (node.getAttribute(attr.name) !== attr.value) node.setAttribute(attr.name, attr.value);
+            }
+            if (node.id === 'history-date' && document.activeElement !== node) node.value = wanted.value;
+            if (node.dataset.pendingChoice || node.dataset.warningChoice) node.checked = wanted.checked;
+            if (node.tagName !== 'TEXTAREA' && node.tagName !== 'INPUT') reconcile(node, wanted);
+            if (node.getAttribute('aria-busy') === 'true') node.disabled = true;
+          }
+          cursor = node.nextSibling;
+        }
+        while (cursor) { const following = cursor.nextSibling; cursor.remove(); cursor = following; }
+      }
+      reconcile(dialog, template.content);
+    }
+
+    /* 管理設定對話框（5 個分頁：已移除問題回報分頁與最近一次更新區塊） */
+    function renderSettingsDialog(preserveView = true) {
+      if (!B().admin) return;
+      const dialog = $('settings-dialog');
+      const savedScroll = preserveView && dialog.open ? (dialog.querySelector('.dialog-scroll')?.scrollTop || 0) : 0;
+      const backend = B();
+      const settings = backend.settings || {};
+      const week = backend.lastWeekReport;
+      const hasPoints = !!week?.insights?.insights?.length;
+      const ready = !!backend.settings && (!D.requiresUpgrade || settings.version === 3);
+
+      let content = '';
+      if (state.settingsTab === 'history') {
+        const hist = state.historyStatus || {}, job = hist.job, histWeek = hist.week;
+        const running = job && ['queued', 'running'].includes(job.status);
+        const waiting = job?.status === 'partial' && job.retryAfterMs > 0;
+        const waitLabel = {
+          'source-rate-limit': '等待來源限流解除', 'source-retry': '等待來源重試',
+          'source-timeout': '等待來源重試', 'gemini-rate-limit': '等待 Gemini 限流解除',
+          'gemini-service': '等待 Gemini 恢復', 'daily': '等待每日更新'
+        }[job?.retryKind] || '等待背景接續';
+        const startLabel = state.busy ? '正在送出…' : waiting ? waitLabel
+          : running ? (job.stale ? '等待背景接續' : job.phase === 'analyze' ? '分析中…' : '搜尋中…')
+          : !job ? '搜尋這一天'
+          : job.status === 'partial' ? '接續處理'
+          : job.sourceWarningCount ? '補查這一天'
+          : job.canRetryEmpty ? '再搜尋這一天'
+          : job.needsRefresh ? '依新版搜尋這一天'
+          : job.status === 'complete' ? '已完成' : '重新搜尋';
+        const disabledStart = state.historyLoading || state.historyReadFailed || state.busy || running || waiting ||
+          (job?.status === 'complete' && !job.needsRefresh && !job.canRetryEmpty);
+
+        content = `<section class="space-y-4">
+          <h3 class="text-lg font-bold text-ink">歷史新聞回補</h3>
+          <form id="history-date-form" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
+            ${dateField('history-date', 'date', '搜尋日期', state.historyDate)}
+            <button type="submit" ${disabledStart ? 'disabled' : ''}
+              class="min-h-[46px] px-5 rounded-lg bg-brand hover:bg-brand-dark text-white text-base font-semibold whitespace-nowrap disabled:opacity-45">${startLabel}</button>
+          </form>
+          ${state.historyReadFailed ? `<p class="text-sm text-danger" role="alert">暫時無法讀取進度。<button type="button" data-action="retry-history-read" class="ml-2 min-h-[38px] px-3 rounded border border-field bg-paper text-ink">重新讀取</button></p>` : ''}
+          ${state.historyLoading ? `<p class="text-sm text-muted" role="status">正在讀取 ${esc(state.historyDate)} 的回補進度…</p>` : ''}
+          ${job ? `
+            <div class="p-4 rounded-xl border border-line bg-soft/30" data-key="history-day-result">
+              <h4 class="text-base font-bold text-ink mb-2 tabular-nums">${esc(state.historyDate)}</h4>
+              <p class="flex flex-wrap gap-x-4 gap-y-1 text-base font-semibold tabular-nums" role="status" aria-live="polite">
+                <span>收錄 ${Number(job.dayArticleCount) || 0} 篇</span>
+                <span>待處理 ${Number(job.pendingCount) || 0} 篇</span>
+                <span>來源問題 ${Number(job.sourceIssueCount ?? job.sourceWarningCount) || 0} 筆</span>
+              </p>
+              ${(job.hasUnverifiedSources ?? Number(job.sourceWarningCount) > 0) ? '<p class="text-sm text-muted mt-1">部分來源未驗證</p>' : ''}
+              ${historyIssueDetails()}
+            </div>
+            ${job.items?.some(x => x.status === 'pending' && ['partial', 'failed'].includes(job.status)) ? `
+              <details class="p-3.5 rounded-lg border border-line bg-paper" data-key="history-pending-${esc(state.historyDate)}">
+                <summary class="cursor-pointer font-semibold text-base text-ink">待處理文章</summary>
+                <div class="mt-2 space-y-2">
+                  ${job.items.filter(x => x.status === 'pending').map(x => `
+                    <div class="flex items-center justify-between gap-3 py-1.5 border-t border-line/60">
+                      <span class="text-sm text-ink break-words">${esc(x.title)}</span>
+                      <button type="button" data-action="history-skip-item" data-id="${esc(x.id)}"
+                        class="min-h-[40px] px-3 rounded-lg border border-field bg-paper hover:bg-soft text-sm shrink-0">略過</button>
+                    </div>`).join('')}
+                </div>
+              </details>` : ''}` : ''}
+          <div class="p-4 rounded-xl border border-line bg-paper" data-key="history-week-result">
+            <h4 class="text-base font-bold text-ink">該週搜尋狀態</h4>
+            ${historyDayPicker(histWeek)}
+            ${weekSearchNote(histWeek)}
+            ${histWeek ? `<button type="button" data-action="view-history-week" data-date="${esc(histWeek.monday)}"
+              class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">查看這一週</button>` : ''}
+          </div>
+        </section>`;
+      } else if (state.settingsTab === 'sources') {
+        const records = state.historySources || [];
+        const editing = records.find(x => x.id === state.historyEditingSource);
+        const inputCls = 'min-h-[46px] w-full px-3 rounded-lg border border-field bg-paper text-base text-ink';
+        const sourceForm = item => `
+          <form id="history-source-form" class="p-4 rounded-xl border border-line bg-soft/30 space-y-3" data-id="${esc(item?.id || '')}">
+            <label class="block"><span class="block text-sm font-medium text-muted mb-1">來源名稱</span><input name="name" required maxlength="100" value="${esc(item?.name || '')}" class="${inputCls}"></label>
+            <label class="block"><span class="block text-sm font-medium text-muted mb-1">公開來源網址</span><input name="url" required type="url" placeholder="https://" value="${esc(item?.url || '')}" class="${inputCls}"></label>
+            <label class="block"><span class="block text-sm font-medium text-muted mb-1">來源分類</span>
+              <select name="category" class="${inputCls}">
+                ${D.sourceTypes.map(cat => `<option value="${esc(cat)}" ${U.normalizeType(item?.category) === cat ? 'selected' : ''}>${esc(cat)}</option>`).join('')}
+              </select>
+            </label>
+            <p class="text-xs text-muted">僅接受公開 HTTPS 網址。新增來源預設啟用，之後可隨時切換。</p>
+            <p id="history-form-error" class="text-sm text-danger empty:hidden" role="alert"></p>
+            <div class="flex flex-wrap gap-2.5">
+              <button type="submit" class="min-h-[44px] px-5 rounded-lg bg-brand hover:bg-brand-dark text-white text-base font-semibold">儲存來源</button>
+              <button type="button" data-action="history-source-cancel" class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base">取消</button>
+            </div>
+          </form>`;
+
+        content = `<section class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-lg font-bold text-ink">共用資訊來源（每日與歷史）</h3>
+            ${state.historyEditingSource === 'new' || editing ? '' : `<button type="button" data-action="history-source-add" class="min-h-[44px] px-4 rounded-lg bg-brand hover:bg-brand-dark text-white text-sm font-semibold">新增來源</button>`}
+          </div>
+          ${state.historyEditingSource === 'new' || editing ? sourceForm(editing) : ''}
+          ${D.sourceTypes.map(category => {
+            const rows = records.filter(x => U.normalizeType(x.category) === category);
+            return `<div>
+              <h4 class="text-base font-bold text-brand border-b border-line pb-1.5 mb-2">${esc(category)}</h4>
+              ${rows.length ? `<div class="divide-y divide-line">
+                ${rows.map(x => `
+                  <div class="py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-start">
+                    <div class="min-w-0 break-words">
+                      <a href="${esc(U.safeURL(x.url))}" target="_blank" rel="noopener noreferrer" class="font-semibold text-base text-brand underline underline-offset-4">${esc(x.name)}</a>
+                      <small class="block text-xs text-muted break-all mt-0.5">${esc(x.url)}</small>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 shrink-0">
+                      <button type="button" data-action="history-source-toggle" data-id="${esc(x.id)}" aria-pressed="${x.enabled}" ${state.busy ? 'disabled' : ''}
+                        class="min-h-[42px] px-3 rounded-lg border text-sm font-semibold ${x.enabled ? 'bg-soft border-field text-brand' : 'bg-paper border-line text-muted'}">${x.enabled ? '啟用' : '關閉'}</button>
+                      <button type="button" data-action="history-source-edit" data-id="${esc(x.id)}" class="min-h-[42px] px-3 rounded-lg border border-field bg-paper hover:bg-soft text-sm">編輯</button>
+                      <button type="button" data-action="history-source-remove" data-id="${esc(x.id)}" class="min-h-[42px] px-3 rounded-lg border border-danger/50 bg-paper hover:bg-soft text-sm text-danger">移除</button>
+                    </div>
+                  </div>`).join('')}
+              </div>` : '<p class="text-sm text-muted py-1">目前沒有來源。</p>'}
+            </div>`;
+          }).join('')}
+        </section>`;
+      } else if (state.settingsTab === 'removed') {
+        const items = backend.removed || [];
+        content = `<section class="space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-lg font-bold text-ink">已移除資訊</h3>
+            <button type="button" data-action="reload-removed" ${backend.removedLoading || state.busy ? 'disabled' : ''}
+              class="min-h-[40px] bg-transparent border-0 text-brand underline underline-offset-4 text-sm">重新讀取</button>
+          </div>
+          <p class="text-sm text-muted">這些資訊未公開顯示；還原後會回到原發布日期所屬的期間。歷史封存週報不會自動改寫。</p>
+          ${backend.removedError ? `<p class="text-sm text-danger" role="alert">${esc(backend.removedError)}</p>` : ''}
+          ${items.length ? `<div class="space-y-3">
+            ${items.map(item => `
+              <article class="p-4 rounded-xl border border-line bg-paper grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
+                <div class="min-w-0 break-words">
+                  <p class="text-xs text-muted mb-1">${esc(U.dateText(item))}・${esc(item.source)}</p>
+                  <h4 class="text-base font-bold text-ink mb-1">${esc(item.title)}</h4>
+                  <p class="text-sm text-muted mb-1.5">${esc(item.summary)}</p>
+                  ${U.safeURL(item.url) ? `<a href="${esc(U.safeURL(item.url))}" target="_blank" rel="noopener noreferrer" class="text-sm text-brand underline underline-offset-4">查看原文</a>` : ''}
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                  <button type="button" data-action="restore" data-id="${esc(item.id)}" ${state.busy || backend.removedLoading ? 'disabled' : ''}
+                    class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">還原</button>
+                  <button type="button" data-action="permanent-delete" data-id="${esc(item.id)}" ${state.busy ? 'disabled' : ''}
+                    class="min-h-[44px] px-4 rounded-lg border border-danger/50 bg-paper hover:bg-soft text-sm font-medium text-danger">永久刪除</button>
+                </div>
+              </article>`).join('')}
+          </div>` : !backend.removedLoading && !backend.removedError ? '<p class="py-8 text-center text-muted text-base">目前沒有已移除的資訊。</p>' : ''}
+          ${backend.removedLoading ? '<p class="text-sm text-muted text-center py-4" role="status">讀取已移除資訊中…</p>' : ''}
+          ${backend.removedHasMore ? `<button type="button" data-action="more-removed" ${backend.removedLoading || state.busy ? 'disabled' : ''} class="min-h-[44px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-sm font-medium">載入更多已移除資訊</button>` : ''}
+        </section>`;
+      } else if (state.settingsTab === 'add') {
+        content = `<section><h3 class="text-lg font-bold text-ink mb-2">手動新增資訊</h3>${articleForm()}</section>`;
+      } else {
+        content = `<section class="space-y-4">
+          <div class="divide-y divide-line text-base">
+            <div class="py-2.5 flex flex-wrap justify-between gap-2"><span class="text-muted">資訊蒐集排程</span><strong class="text-ink">每天 08:00、12:00、16:00</strong></div>
+            <div class="py-2.5 flex flex-wrap justify-between gap-2"><span class="text-muted">上週週報整理</span><strong class="text-ink">週一 00:00 啟動</strong></div>
+          </div>
+          <div class="flex items-center gap-2.5 text-base font-medium">
+            <span class="w-2.5 h-2.5 rounded-full ${settings.enabled ? 'bg-brand' : 'bg-muted/50'}"></span>
+            <span>自動更新${settings.enabled ? '已開啟' : '尚未開啟'}</span>
+          </div>
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            ${!ready
+              ? `<button type="button" data-action="initialize" ${state.busy ? 'disabled' : ''} class="min-h-[46px] px-5 rounded-lg bg-brand hover:bg-brand-dark text-white text-base font-semibold">啟用平台與預設來源</button>`
+              : `<button type="button" data-action="toggle-pipeline" ${state.busy ? 'disabled' : ''}
+                  class="min-h-[46px] px-4 rounded-lg border text-base font-semibold ${settings.enabled ? 'bg-soft/70 border-line text-ink hover:bg-soft' : 'bg-soft border-brand text-brand hover:bg-selected'}">
+                  ${settings.enabled ? '暫停自動更新' : '開啟自動更新'}
+                </button>
+                <button type="button" data-action="collect" ${state.busy ? 'disabled' : ''}
+                  class="min-h-[46px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">${state.busy ? '處理中…' : '立即更新'}</button>
+                <button type="button" data-action="build-weekly" ${state.busy ? 'disabled' : ''}
+                  class="min-h-[46px] px-4 rounded-lg border border-field bg-paper hover:bg-soft text-base font-medium">重新彙整上週週報</button>`}
+          </div>
+          <section class="p-4 rounded-xl border border-line bg-soft/30">
+            <h3 class="text-base font-bold text-ink mb-1">上週週報整理狀態</h3>
+            <p class="text-sm sm:text-base text-ink">${week
+              ? `文章已封存 ${week.count || 0} 則｜${hasPoints ? (week.highlightsError ? '沿用先前重點，本次整理未完成' : '重點已完成') : week.count ? '重點未完成' : '期間內沒有資訊'}`
+              : '尚未封存上週週報'}</p>
+            ${week && week.count && (week.highlightsError || !hasPoints) ? `<p class="text-sm text-danger mt-1">${esc(week.highlightsError || '重點尚未產生，請重新彙整上週週報。')}</p>` : ''}
+          </section>
+          ${backend.runtime?.message ? `<p class="p-3.5 rounded-lg bg-soft text-sm text-ink">${esc(backend.runtime.message)}</p>` : ''}
+          ${pendingSection()}
+        </section>`;
+      }
+
+      const tabs = [
+        ['updates', '更新設定'],
+        ['history', '歷史回補'],
+        ['sources', '資訊來源'],
+        ['add', '新增資訊'],
+        ['removed', '已移除資訊']
+      ];
+
+      updateDialogMarkup(dialog, `
+        <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-paper">
+          <h2 id="settings-title" class="text-xl font-bold text-ink">管理設定</h2>
+          <button type="button" data-action="close-settings" aria-label="關閉管理設定"
+            class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center">${icon('close')}</button>
+        </div>
+        <div class="dialog-scroll px-5 sm:px-7 py-5">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pb-4 mb-4 border-b border-line" role="group" aria-label="設定分類">
+            ${tabs.map(([tab, title]) => `
+              <button type="button" data-action="settings-tab" data-tab="${tab}" aria-pressed="${state.settingsTab === tab}"
+                class="min-h-[44px] px-2 rounded-lg border text-sm sm:text-base font-semibold ${state.settingsTab === tab ? 'bg-brand text-white border-brand' : 'bg-paper text-ink border-field hover:bg-soft'}">${title}</button>`).join('')}
+          </div>
+          <p id="admin-action-status" class="min-h-[1.5rem] text-sm text-muted mb-3 empty:hidden" role="status" aria-live="polite">${esc(actionMessage)}</p>
+          <div data-key="settings-${state.settingsTab}">${content}</div>
+          <div class="mt-6 pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
+            <span class="break-all">${esc(backend.user?.email)}</span>
+            <button type="button" data-action="logout" class="min-h-[40px] bg-transparent border-0 text-brand underline underline-offset-4 text-base">登出</button>
+          </div>
+        </div>`);
+
+      if (!dialog.open) openModal(dialog);
+      if (preserveView) {
+        const scroller = dialog.querySelector('.dialog-scroll');
+        if (scroller) scroller.scrollTop = savedScroll;
+      }
+    }
+
+    /* =========================================================================
+       10. 後端指令執行與智慧輪詢（僅於有執行中背景任務時啟動）
+       ========================================================================= */
+    async function withControl(key, work) {
+      if (pendingOperations.has(key)) {
+        operationMessage('此操作正在處理中。', actionVersion);
+        return;
+      }
+      const button = lastControl;
+      const version = ++actionVersion;
+      pendingOperations.add(key);
+      if (button) { button.setAttribute('aria-busy', 'true'); button.disabled = true; }
+      operationMessage('處理中…', version);
+      try {
+        return await work(version);
+      } catch (error) {
+        operationMessage(error.message || '操作未完成。', version);
+      } finally {
+        pendingOperations.delete(key);
+        if (button?.isConnected) { button.removeAttribute('aria-busy'); button.disabled = false; }
+      }
+    }
+
+    function watchCommand(id) {
+      if (commandTimers.has(id)) return;
+      let reading = false;
+      const tick = async () => {
+        if (reading || document.hidden) return;
+        reading = true;
+        try {
+          const result = await PlatformBackend.call(D.functions.source, { operation: 'command-status', id }, { timeout: 20000 });
+          if (['complete', 'failed', 'missing'].includes(result.status)) {
+            clearInterval(commandTimers.get(id));
+            commandTimers.delete(id);
+            toast(result.status === 'complete'
+              ? (Number.isInteger(result.result?.pending)
+                ? `本輪更新結束，新增 ${result.result.created || 0} 篇，仍有 ${result.result.pending} 篇待處理。`
+                : '背景工作已完成。')
+              : (result.message || '工作紀錄已結束。'));
+            if (result.status === 'complete') await PlatformBackend.refresh();
+          }
+        } catch {
+          clearInterval(commandTimers.get(id));
+          commandTimers.delete(id);
+          toast('進度暫時無法讀取，背景工作仍可能執行中。');
+        } finally {
+          reading = false;
+        }
+      };
+      commandTimers.set(id, setInterval(tick, 6000));
+    }
+
+    async function task(action, data, message) {
+      if (!B().admin || !D.functions[action]) return;
+      return withControl(JSON.stringify([action, data.operation, data.id]), async version => {
+        const result = await PlatformBackend.call(D.functions[action], data);
+        if (result.accepted && result.id) {
+          watchCommand(result.id);
+          operationMessage('工作已接收，正在背景處理。', version);
+        } else {
+          operationMessage(typeof message === 'function' ? message(result) : message, version);
+          PlatformBackend.refresh().catch(err => operationMessage(err.message, version));
+        }
+        return result;
+      });
+    }
+
+    async function historyTask(payload, success) {
+      if (!B().admin) return;
+      return withControl(JSON.stringify([payload.operation, payload.id, payload.date, payload.itemId]), async version => {
+        const result = await PlatformBackend.call(D.functions.backfill, payload);
+        if (result.accepted && result.id) {
+          watchCommand(result.id);
+          operationMessage('工作已接收，正在背景處理。', version);
+        } else {
+          operationMessage(result.waiting ? '進度已保留，將依原定時間接續。' : (typeof success === 'function' ? success(result) : success), version);
+        }
+        pollHistory(true);
+        return result;
+      });
+    }
+
+    async function skipPendingRows(ids) {
+      if (!ids.length) { operationMessage('請先勾選要略過的文章。'); return; }
+      if (ids.length > 200) { operationMessage('一次最多略過 200 篇，請減少勾選。'); return; }
+      const ok = await askConfirm('略過待處理文章', `確定略過選取的 ${ids.length} 篇待處理文章？`, { confirmText: '確定略過', danger: true });
+      if (!ok) return;
+      return withControl('skip-pending', async version => {
+        const result = await PlatformBackend.call(D.functions.pipeline, { operation: 'skip-many', ids });
+        for (const id of ids) pendingSelection.delete(id);
+        PlatformBackend.applySkipped(result.skipped || []);
+        const untouched = (result.unchanged || []).length;
+        operationMessage(`已略過 ${(result.skipped || []).length} 篇${untouched ? `，另有 ${untouched} 篇已離開待處理清單` : ''}。`, version);
+        PlatformBackend.loadPending().catch(err => operationMessage(err.message, version));
+      });
+    }
+
+    function stopHistoryPoll() {
+      if (historyPollTimer) { clearTimeout(historyPollTimer); historyPollTimer = null; }
+    }
+
+    function scheduleHistoryPoll() {
+      stopHistoryPoll();
+      const job = state.historyStatus?.job;
+      const active = B().admin && $('settings-dialog').open && state.settingsTab === 'history' &&
+        job && ['queued', 'running', 'partial'].includes(job.status);
+      if (active) {
+        historyPollTimer = setTimeout(() => {
+          if (!document.hidden) pollHistory(false);
+          else scheduleHistoryPoll();
+        }, 9000);
+      }
+    }
+
+    async function selectHistoryDate(date, { reload = false } = {}) {
+      if (!inDateRange(date)) return;
+      if (!reload && date === state.historyDate && !state.historyReadFailed && (state.historyLoading || state.historyStatus)) return;
+      state.historyReadFailed = false;
+      const input = $('history-date');
+      if (input) { input.value = date; input.setCustomValidity(''); }
+      const week = state.historyStatus?.week;
+      ++historyIssueRequest;
+      historyIssues = { date, rows: null, loading: false, error: '' };
+      historyIssueLimit = 40;
+      state.historyDate = date;
+      state.historyStatus = week?.dayResults?.some(d => d.date === date) ? { week } : null;
+      state.historyLoading = true;
+      renderSettingsDialog(true);
+      await pollHistory(true);
+    }
+
+    async function pollHistory(force = false) {
+      stopHistoryPoll();
+      if ((historyPollInFlight && !force) || !B().admin || !$('settings-dialog').open || !['history', 'sources'].includes(state.settingsTab) || (state.busy && !force)) return;
+      const tab = state.settingsTab;
+      const prevJob = state.historyStatus?.job;
+      if (!force && (document.hidden || tab !== 'history' || !prevJob || !['queued', 'running', 'partial'].includes(prevJob.status))) return;
+      historyPollInFlight = true;
+      const req = ++historyRequest;
+      const date = state.historyDate;
+      try {
+        const result = await PlatformBackend.call(D.functions.historyStatus, {
+          date,
+          includeSources: tab === 'sources',
+          sourcesOnly: tab === 'sources',
+          compact: true
+        }, { timeout: 20000 });
+        if (req !== historyRequest || date !== state.historyDate) return;
+        if (!B().admin || !$('settings-dialog').open || state.settingsTab !== tab) return;
+        if (tab === 'sources') state.historySources = result.sources || [];
+        else { state.historyStatus = result; state.historyLoading = false; state.historyReadFailed = false; }
+        if ($('settings-dialog').open && state.settingsTab === tab) renderSettingsDialog(true);
+        if (tab === 'history' && historyIssuePanel()?.open && prevJob?.issueRevision !== result.job?.issueRevision) readHistoryIssues();
+      } catch {
+        if (req !== historyRequest || !B().admin || !$('settings-dialog').open || state.settingsTab !== tab) return;
+        if (tab === 'history') { state.historyLoading = false; state.historyReadFailed = true; }
+        if ($('settings-dialog').open && state.settingsTab === tab) renderSettingsDialog(true);
+        operationMessage('這一天的進度暫時無法讀取，請切換日期重試。');
+      } finally {
+        if (req === historyRequest) {
+          historyPollInFlight = false;
+          scheduleHistoryPoll();
+        }
+      }
+    }
+
+    /* 匯出報表 */
+    function buildExportPayload() {
+      const articles = (state.selected.size ? selectedItems() : filtered()).map(U.reportArticle);
+      const pts = U.highlights(articles, B().snapshot?.insights);
+      return {
+        title: D.title,
+        from: state.from,
+        to: state.to,
+        period: U.period(state.from, state.to),
+        articles,
+        topics: U.topics(articles),
+        highlights: pts,
+        includeHighlights: pts.length > 0 && state.selected.size === 0,
+        sectionLabel: scopeLabel()
+      };
+    }
+
+    async function downloadReport(format) {
+      if (state.busy || B().loading || B().error) return;
+      const report = buildExportPayload();
+      if (!report.articles.length) return;
+      state.busy = true;
+      renderSelection();
+      try {
+        await PlatformExports.download(format, report);
+        const label = { xlsx: 'Excel', docx: 'Word', pptx: 'PowerPoint' }[format];
+        toast(`已產生 ${label} 檔案，共 ${report.articles.length} 則資訊。`);
+      } catch (error) {
+        toast('下載未完成：' + error.message);
+      } finally {
+        state.busy = false;
+        if ($('select-all')) renderSelection();
+      }
+    }
+
+    /* 剪貼簿複製（相容 iFrame 環境） */
+    function copyUid() {
+      const input = $('uid-value');
+      if (!input) return;
+      try {
+        input.focus();
+        input.select();
+        const ok = document.execCommand('copy');
+        if (ok) { toast('UID 已複製。'); return; }
+      } catch {}
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(input.value).then(() => toast('UID 已複製。')).catch(() => toast('請選取 UID 欄位並手動複製。'));
+      } else {
+        toast('請選取 UID 欄位並手動複製。');
+      }
+    }
+
+    /* =========================================================================
+       11. 事件委派綁定
+       ========================================================================= */
+    const adminActions = new Set([
+      'settings-tab', 'initialize', 'collect', 'build-weekly', 'toggle-pipeline',
+      'edit', 'hide', 'restore', 'reload-removed', 'more-removed', 'permanent-delete',
+      'skip-pending', 'skip-selected', 'more-pending', 'reload-pending', 'retry-history-read',
+      'clear-history-issue', 'clear-history-issues', 'reload-history-issues', 'more-history-issues',
+      'clear-source-warning', 'clear-source-warnings', 'view-history-week', 'history-jump',
+      'history-skip-item', 'history-source-add', 'history-source-edit', 'history-source-cancel',
+      'history-source-toggle', 'history-source-remove'
+    ]);
+
+    document.addEventListener('toggle', e => {
+      if (e.target === historyIssuePanel() && e.target.open) readHistoryIssues();
+    }, true);
+
+    document.addEventListener('click', async e => {
+      const opener = e.target.closest('[data-open-calendar]');
+      if (opener) {
+        const input = $(opener.dataset.openCalendar);
+        if (input) openCalendar(input);
+        return;
+      }
+      const btn = e.target.closest('[data-action]');
+      if (!btn || btn.disabled) return;
+      lastControl = btn;
+      e.preventDefault();
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+
+      if (adminActions.has(action) && (!B().admin || (state.busy && !['settings-tab', 'history-jump'].includes(action)))) return;
+
+      switch (action) {
+        case 'jump-article': jumpArticle(id); break;
+        case 'weekly':
+          if (!['previous', 'current', 'custom'].includes(state.mode)) await setPeriod('current');
+          else { state.page = 'weekly'; renderView(); }
+          break;
+        case 'history':
+          state.page = 'history';
+          state.mode = 'history-list';
+          state.customOpen = false;
+          resetFilters();
+          renderView();
+          break;
+        case 'knowledge':
+          state.page = 'knowledge';
+          renderView();
+          if (!B().knowledgeLoaded) await PlatformBackend.loadKnowledge();
+          break;
+        case 'reload-knowledge': await PlatformBackend.loadKnowledge(); break;
+        case 'period':
+          if (btn.dataset.mode === 'custom') {
+            if (!state.customOpen) { state.draftFrom = U.today(); state.draftTo = U.today(); }
+            state.mode = 'custom';
+            state.customOpen = true;
+            state.selected.clear();
+            updateWeeklyContent();
+          } else {
+            await setPeriod(btn.dataset.mode);
+          }
+          break;
+        case 'previous': await setPeriod('previous'); break;
+        case 'detail': openDetail(id); break;
+        case 'close-detail': closeModal($('detail-dialog')); break;
+        case 'detail-select':
+          state.selected.has(id) ? state.selected.delete(id) : state.selected.add(id);
+          closeModal($('detail-dialog'));
+          renderList();
+          break;
+        case 'export': await downloadReport(btn.dataset.format); break;
+        case 'more': state.limit += 8; renderList(); break;
+        case 'reset-filters': resetFilters(); updateWeeklyContent(); break;
+        case 'clear-selection': state.selected.clear(); renderList(); break;
+        case 'reload': await PlatformBackend.refresh(); break;
+        case 'account': openAccount(); break;
+        case 'close-settings': closeModal($('settings-dialog')); break;
+        case 'copy-uid': copyUid(); break;
+        case 'logout': closeModal($('settings-dialog')); await PlatformBackend.signOut(); break;
+
+        case 'settings-tab':
+          state.settingsTab = btn.dataset.tab;
+          stopHistoryPoll();
+          renderSettingsDialog(false);
+          if (state.settingsTab === 'history') await selectHistoryDate(state.historyDate, { reload: true });
+          else if (state.settingsTab === 'sources') await pollHistory(true);
+          else if (state.settingsTab === 'removed') await PlatformBackend.loadRemoved();
+          break;
+
+        case 'initialize': await task('initialize', {}, '平台已啟用，請按「立即更新」蒐集資訊。'); break;
+        case 'collect': await task('collect', {}, r => `本次新增 ${r.created || 0} 則${Number.isInteger(r.pending) ? '，待處理 ' + r.pending + ' 則' : ''}。`); break;
+        case 'build-weekly': await task('weekly', { force: true }, r => `上週週報已更新，共 ${r.count || 0} 則。`); break;
+        case 'toggle-pipeline':
+          await task('pipeline', { ...B().settings, enabled: !B().settings?.enabled },
+            B().settings?.enabled ? '自動更新已暫停。' : '自動更新已開啟。');
+          break;
+
+        case 'skip-selected': await skipPendingRows([...pendingSelection]); break;
+        case 'skip-pending': await skipPendingRows([id]); break;
+        case 'more-pending': await PlatformBackend.loadPending({ more: true }); break;
+        case 'reload-pending': await PlatformBackend.loadPending(); break;
+
+        case 'clear-source-warning':
+        case 'clear-source-warnings': {
+          const ids = action === 'clear-source-warning' ? [id] : [...warningSelection];
+          const warnings = (B().sources || [])
+            .filter(x => ids.includes(x.id) && x.lastError)
+            .map(x => ({ id: x.id, occurrence: x.errorOccurrence || x.lastError }));
+          if (!warnings.length) { operationMessage('請先選取要清除的警告。'); break; }
+          if (warnings.length > 200) { operationMessage('一次最多清除 200 筆警告。'); break; }
+          await withControl('clear-source-warnings', async version => {
+            const result = await PlatformBackend.call(D.functions.source, { operation: 'clear-warnings', warnings });
+            ids.forEach(k => warningSelection.delete(k));
+            operationMessage(`已清除 ${result.cleared || 0} 筆警告。`, version);
+            await PlatformBackend.refreshAdmin();
+          });
+          break;
+        }
+
+        case 'retry-history-read': await selectHistoryDate(state.historyDate, { reload: true }); break;
+        case 'reload-history-issues': await readHistoryIssues(); break;
+        case 'more-history-issues': historyIssueLimit += 40; renderSettingsDialog(true); break;
+        case 'clear-history-issue':
+        case 'clear-history-issues': await clearHistoryIssues(btn, action === 'clear-history-issues'); break;
+        case 'history-jump': await selectHistoryDate(btn.dataset.date); break;
+        case 'view-history-week': {
+          const monday = btn.dataset.date;
+          closeModal($('settings-dialog'));
+          state.archiveDate = monday;
+          if (monday === U.bounds('current').from) await setPeriod('current');
+          else await setPeriod('archive', monday, U.shift(monday, 6));
+          break;
+        }
+        case 'history-skip-item': {
+          const item = state.historyStatus?.job?.items?.find(x => x.id === id);
+          if (!item || item.status !== 'pending') break;
+          const ok = await askConfirm('略過待處理文章', `確定手動略過「${item.title}」？\n這篇文章不會納入歷史週報，操作會保留紀錄。`, { confirmText: '確定略過', danger: true });
+          if (!ok) break;
+          await historyTask({ operation: 'skip-item', date: state.historyDate, itemId: id, reason: '管理員手動略過待處理文章' }, '已略過這篇文章，正在重新計算當日進度。');
+          break;
+        }
+
+        case 'history-source-add': state.historyEditingSource = 'new'; renderSettingsDialog(true); break;
+        case 'history-source-edit': state.historyEditingSource = id; renderSettingsDialog(true); break;
+        case 'history-source-cancel': state.historyEditingSource = null; renderSettingsDialog(true); break;
+        case 'history-source-toggle': {
+          const src = (state.historySources || []).find(x => x.id === id);
+          if (src) await historyTask({ operation: 'source', action: 'toggle', id, enabled: !src.enabled }, '來源啟用狀態已更新。');
+          break;
+        }
+        case 'history-source-remove': {
+          const src = (state.historySources || []).find(x => x.id === id);
+          if (!src) break;
+          const ok = await askConfirm('移除資訊來源', `確定移除「${src.name}」？\n既有新聞仍會保留。`, { confirmText: '確定移除', danger: true });
+          if (!ok) break;
+          await historyTask({ operation: 'source', action: 'remove', id }, '來源已移除。');
+          break;
+        }
+
+        case 'reload-removed': await PlatformBackend.loadRemoved(); break;
+        case 'more-removed': await PlatformBackend.loadRemoved({ more: true }); break;
+        case 'restore':
+          if ((B().removed || []).some(item => item.id === id)) {
+            await task('visibility', { id, published: true }, '資訊已還原，可切換至原發布日期查看。');
+          }
+          break;
+        case 'permanent-delete': {
+          const item = (B().removed || []).find(x => x.id === id);
+          if (!item) break;
+          const ok = await askConfirm('永久刪除資訊', `確定永久刪除「${item.title}」？\n\n此操作無法還原，會刪除資訊、編輯紀錄與待處理內容。此後歷史週報也不會顯示這篇文章。`, { confirmText: '永久刪除', danger: true });
+          if (!ok) break;
+          await task('permanentDelete', { id, confirm: true, operation: 'permanentDelete' }, '資訊已永久刪除。');
+          break;
+        }
+
+        case 'edit': {
+          const item = B().articles.find(a => a.id === id);
+          if (!item || B().snapshot) return;
+          closeModal($('detail-dialog'));
+          const dialog = $('settings-dialog');
+          dialog.innerHTML = `
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line bg-paper">
+              <h2 id="settings-title" class="text-xl font-bold text-ink">編輯資訊</h2>
+              <button type="button" data-action="close-settings" aria-label="關閉編輯"
+                class="w-11 h-11 rounded-full bg-soft hover:bg-selected flex items-center justify-center">${icon('close')}</button>
+            </div>
+            <div class="dialog-scroll px-5 sm:px-7 py-5">${articleForm(item)}</div>`;
+          openModal(dialog);
+          break;
+        }
+        case 'hide': {
+          const item = B().articles.find(a => a.id === id);
+          if (!item || B().snapshot) break;
+          const ok = await askConfirm('移除公開資訊', `要將「${item.title}」從公開列表與後續下載移除嗎？\n\n資料不會永久刪除，可在「管理設定 → 已移除資訊」還原。已封存的歷史週報維持原內容。`, { confirmText: '確定移除', danger: true });
+          if (!ok) break;
+          closeModal($('detail-dialog'));
+          await task('visibility', { id, published: false }, '資訊已移除；若為誤按，可到「管理設定 → 已移除資訊」還原。');
+          break;
+        }
+      }
+    });
+
+    /* 中文輸入法組字偵測與防抖搜尋 */
+    document.addEventListener('compositionstart', () => { isComposing = true; });
+    document.addEventListener('compositionend', e => {
+      isComposing = false;
+      e.target.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    document.addEventListener('input', e => {
+      const target = e.target;
+      if (target.hasAttribute?.('data-date-input')) validateDateField(target);
+      if (target.id === 'archive-date') { state.archiveDate = target.value; return; }
+      if (target.closest?.('#date-form') && ['from', 'to'].includes(target.name)) {
+        state[target.name === 'from' ? 'draftFrom' : 'draftTo'] = target.value;
+        return;
+      }
+      if (isComposing) return;
+      if (target.id === 'knowledge-search') {
+        state.knowledgeSearch = target.value;
+        clearTimeout(knowledgeDebounce);
+        knowledgeDebounce = setTimeout(renderKnowledgeList, 250);
+        return;
+      }
+      if (target.id === 'search-input') {
+        state.search = target.value;
+        state.selected.clear();
+        state.limit = 8;
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(renderList, 250);
+      }
+    });
+
+    document.addEventListener('change', async e => {
+      const target = e.target;
+      if (target.dataset.warningChoice) {
+        const id = target.dataset.warningChoice;
+        target.checked ? warningSelection.add(id) : warningSelection.delete(id);
+        return;
+      }
+      if (target.dataset.pendingChoice) {
+        const id = target.dataset.pendingChoice;
+        target.checked ? pendingSelection.add(id) : pendingSelection.delete(id);
+        renderSettingsDialog(true);
+        return;
+      }
+      if (target.id === 'history-date') {
+        if (target.reportValidity()) await selectHistoryDate(target.value);
+        return;
+      }
+      if (target.id === 'knowledge-topic') {
+        state.knowledgeTopic = target.value;
+        renderKnowledgeList();
+        return;
+      }
+      if (['topic-filter', 'region-filter', 'type-filter'].includes(target.id)) {
+        const key = { 'topic-filter': 'topic', 'region-filter': 'region', 'type-filter': 'type' }[target.id];
+        state[key] = target.value;
+        state.selected.clear();
+        state.limit = 8;
+        renderList();
+      } else if (target.dataset.select) {
+        target.checked ? state.selected.add(target.dataset.select) : state.selected.delete(target.dataset.select);
+        target.closest('.news-item')?.classList.toggle('bg-selected/60', target.checked);
+        renderSelection();
+      } else if (target.id === 'select-all') {
+        state.selected = target.checked ? new Set(filtered().map(i => i.id)) : new Set();
+        renderList();
+      }
+    });
+
+    document.addEventListener('submit', async e => {
+      const form = e.target;
+      const id = form.id;
+      lastControl = e.submitter || form.querySelector('button[type="submit"]');
+      if (!['filter-form', 'knowledge-filter', 'date-form', 'article-form', 'edit-form', 'history-week-form', 'history-date-form', 'history-source-form'].includes(id)) return;
+      e.preventDefault();
+      if (id === 'filter-form' || id === 'knowledge-filter') return;
+
+      for (const input of form.querySelectorAll('[data-date-input]')) {
+        if (!validateDateField(input)) { input.reportValidity(); return; }
+      }
+      const values = Object.fromEntries(new FormData(form));
+
+      if (id === 'history-week-form') {
+        const date = values.date;
+        const monday = U.shift(date, -((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7));
+        state.archiveDate = date;
+        if (monday === U.bounds('current').from) await setPeriod('current');
+        else await setPeriod('archive', monday, U.shift(monday, 6));
+        return;
+      }
+      if (id === 'date-form') {
+        if (!U.validDate(values.from) || !U.validDate(values.to) || values.from < FIRST_DATE || values.from > values.to || values.to > U.today()) {
+          $('date-error').textContent = `請選擇 ${FIRST_DATE} 至今天的日期，結束日不可早於開始日。`;
+          return;
+        }
+        await setPeriod('custom', values.from, values.to);
+        return;
+      }
+      if (id === 'history-date-form') {
+        if (!B().admin || state.historyLoading || state.historyReadFailed || values.date !== state.historyDate) return;
+        const prior = state.historyStatus?.job;
+        const resume = prior && (prior.needsRefresh || prior.canRetryEmpty || ['failed', 'partial'].includes(prior.status));
+        if (prior && !resume) { toast('這一天正在搜尋或已經完成。'); return; }
+        await historyTask({ operation: resume ? 'retry' : 'start', date: state.historyDate },
+          resume ? '已接續處理，保留先前完成的進度。' : '已開始搜尋這一天。');
+        return;
+      }
+      if (id === 'history-source-form') {
+        if (!B().admin) return;
+        const identifier = form.dataset.id;
+        const result = await historyTask({
+          operation: 'source',
+          action: identifier ? 'edit' : 'add',
+          ...values,
+          ...(identifier ? { id: identifier } : {})
+        }, '來源已儲存。');
+        if (result) {
+          state.historyEditingSource = null;
+          await pollHistory(true);
+          renderSettingsDialog(true);
+        }
+        return;
+      }
+
+      if (!B().admin || state.busy) return;
+
+      if (id === 'article-form') {
+        await task('ingest', values, result => {
+          if (result.status === 'skipped') return '此篇已略過，不再排入處理。';
+          if (result.status === 'deleted') return '此篇已永久刪除，不再排入處理。';
+          if (D.queue) {
+            return result.added === false ? '這筆網址已收錄或已排入處理。'
+              : result.result?.created ? '資訊已完成整理。' : '資訊已排入待處理。';
+          }
+          return result.status === 'irrelevant' ? '此篇與平台主題無直接關聯，未收錄。'
+            : result.status === 'created' ? '資訊已收錄，可切換至發布日期查看。' : '此篇已收錄，未重複新增。';
+        });
+      }
+
+      if (id === 'edit-form') {
+        const prior = B().articles.find(item => item.id === form.dataset.id);
+        if (!prior || B().snapshot) return;
+        const patch = {
+          title: values.title,
+          summary: values.summary,
+          implication: values.implication,
+          id: prior.id,
+          topics: values.topic === prior.topics?.[0] ? prior.topics : [values.topic],
+          facts: prior.facts || []
+        };
+        const removeUrls = new FormData(form).getAll('removeAttachment');
+        if (removeUrls.length) {
+          const ok = await askConfirm('移除附件連結', `確定移除此篇新聞的 ${removeUrls.length} 個附件連結？原文與新聞內容會保留。`, { confirmText: '確定移除', danger: true });
+          if (!ok) return;
+          patch.removeAttachmentUrls = removeUrls;
+        }
+        const saved = await task('edit', patch, '修改已儲存。');
+        if (saved) closeModal($('settings-dialog'));
+      }
+    });
+
+    /* 對話框關閉時的焦點與計時器清理 */
+    ['detail-dialog', 'settings-dialog'].forEach(id => {
+      const dialog = $(id);
+      dialog.addEventListener('close', () => {
+        if (id === 'settings-dialog') stopHistoryPoll();
+        if (calendarDialog.open && calendarParent === dialog) calendarDialog.close();
+        if (!document.querySelector('dialog[open]')) returnFocus.get(dialog)?.focus?.({ preventScroll: true });
+      });
+    });
+
+    /* 監聽後端狀態變化並執行局部更新 */
+    PlatformBackend.onState((_, reason) => {
+      const allowed = new Set(filtered().map(i => i.id));
+      state.selected = new Set([...state.selected].filter(id => allowed.has(id)));
+
+      if (reason === 'init') {
+        renderView({ force: true });
+      } else if (reason === 'articles') {
+        updateHeader();
+        if (currentViewKey === 'weekly') updateWeeklyContent();
+      } else if (reason === 'knowledge') {
+        if (currentViewKey === 'knowledge') renderKnowledgeList();
+      } else if (reason === 'auth') {
+        updateHeader();
+      }
+
+      if ((previousUID && previousUID !== B().user?.uid) || (previousAdmin && !B().admin)) {
+        for (const interval of commandTimers.values()) clearInterval(interval);
+        commandTimers.clear();
+        stopHistoryPoll();
+        pendingSelection.clear();
+        warningSelection.clear();
+        state.historySources = null;
+        state.historyStatus = null;
+        state.publicWeek = null;
+        state.historyLoading = false;
+        state.historyReadFailed = false;
+        ++historyRequest;
+        historyPollInFlight = false;
+        ++historyIssueRequest;
+        historyIssues = { date: '', rows: null, loading: false, error: '' };
+        closeModal($('settings-dialog'));
+        closeModal($('detail-dialog'));
+      }
+      previousUID = B().user?.uid || null;
+      previousAdmin = B().admin;
+
+      if ($('settings-dialog').open && B().admin && ['removed', 'updates'].includes(state.settingsTab) && !state.busy) {
+        renderSettingsDialog(true);
+      }
+      if (accountRequested && B().user && !B().checkingAdmin) {
+        accountRequested = false;
+        openAccount();
+      }
+    });
+  });
+  </script>
 </body>
 </html>
